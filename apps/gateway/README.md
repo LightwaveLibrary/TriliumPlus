@@ -19,6 +19,15 @@ browser ──> gateway (:8080) ──> Trilium for user 1 (127.0.0.1, random po
   users (`BLOCKED_PREFIXES` in `src/app.ts`).
 - **Instances** start at sign-in, run with Trilium's own login turned off on 127.0.0.1 only, and stop
   after `IDLE_MINUTES` without traffic. A new user's database is created empty on first start.
+- **Notifications and reminders** run inside each user's Trilium, so they are raised and forwarded only while
+  it runs: a reminder that falls due after `IDLE_MINUTES` without traffic waits until the user is back.
+  Webhooks and email channels can reach public addresses only, because a local address could be another
+  user's Trilium.
+- **Upgrading Trilium** migrates each user's database when their Trilium next starts, after saving
+  `users/<id>/backup/backup-before-migration.*`. An older version then refuses to open that database, so copy
+  the whole `DATA_DIR` before installing a new image.
+- **Starting over** from Trilium's own options doesn't erase anything here: the gateway reopens the existing
+  notes the next time that user's Trilium starts.
 - **Deleting a user** moves their folder to `data/deleted/` instead of erasing it.
 
 - **Two-step sign-in:** after the password, people confirm with an authenticator app (TOTP, reusing

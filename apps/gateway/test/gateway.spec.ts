@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, existsSync, readdirSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import net from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -135,6 +135,7 @@ describe("signing in", () => {
         expect(echo.dataDir).toBe(path.join(dataDir, "users", "1"));
         expect(echo.noAuth).toBe("true");
         expect(echo.host).toBe("127.0.0.1");
+        expect(echo.localNetwork).toBe("false");
         expect(echo.cookie ?? "").not.toContain("tplus_");
         expect(echo.forwardedFor).toBe("127.0.0.1");
     });
@@ -154,6 +155,17 @@ describe("signing in", () => {
         echo = await signIn();
         expect(echo.scripting).toBe("true");
         expect(echo.sqlConsole).toBe("true");
+    });
+
+    it("creates a database only for a new user, and reopens the notes of one who asked Trilium to start over", async () => {
+        const setupCalls = (userId: number) => readFileSync(path.join(dataDir, "users", String(userId), "setup-calls.txt"), "utf8").trim().split("\n");
+        await gateway.instances.ensure(101);
+        expect(setupCalls(101)).toEqual(["/api/setup/new-document?skipDemoDb"]);
+
+        mkdirSync(path.join(dataDir, "users", "102"), { recursive: true });
+        writeFileSync(path.join(dataDir, "users", "102", "setup.json"), "{}");
+        await gateway.instances.ensure(102);
+        expect(setupCalls(102)).toEqual(["/api/setup/existing/keep"]);
     });
 
     it("never redirects off-site after sign-in", async () => {

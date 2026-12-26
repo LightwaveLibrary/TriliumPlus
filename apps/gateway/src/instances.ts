@@ -24,6 +24,13 @@ interface Instance {
     stopping: boolean;
 }
 
+/** The fields the gateway reads of `GET /api/setup/status`. */
+interface SetupStatus {
+    isInitialized?: boolean;
+    /** Whether Trilium is in its setup wizard while the user's notes are still there. */
+    hasExistingData?: boolean;
+}
+
 export interface InstanceStatus {
     userId: number;
     port: number;
@@ -139,7 +146,10 @@ export class InstanceManager {
                 TRILIUM_NETWORK_HOST: "127.0.0.1",
                 TRILIUM_NETWORK_PORT: String(port),
                 TRILIUM_NETWORK_TRUSTEDREVERSEPROXY: "loopback",
-                TRILIUM_GENERAL_NOAUTHENTICATION: "true"
+                TRILIUM_GENERAL_NOAUTHENTICATION: "true",
+                // Every user's Trilium listens on loopback without a login, so a webhook or an
+                // email channel of one user must not reach a local address.
+                TRILIUM_NOTIFICATIONS_ALLOW_LOCAL_NETWORK_WEBHOOKS: "false"
             },
             stdio: ["ignore", "pipe", "pipe"]
         });
@@ -175,12 +185,12 @@ export class InstanceManager {
 
     private async waitUntilReady(port: number): Promise<void> {
         const deadline = Date.now() + this.options.startTimeoutSeconds * 1000;
-        let status: { isInitialized?: boolean } | undefined;
+        let status: SetupStatus | undefined;
         while (Date.now() < deadline) {
             try {
                 const res = await requestJson(port, "GET", "/api/setup/status");
                 if (res.status === 200) {
-                    status = res.body as { isInitialized?: boolean };
+                    status = res.body as SetupStatus;
                     break;
                 }
             } catch { /* not listening yet */ }
@@ -189,15 +199,18 @@ export class InstanceManager {
         if (!status) throw new Error(`Trilium did not answer on port ${port} within ${this.options.startTimeoutSeconds}s`);
         if (status.isInitialized) return;
 
-        // A new user: create an empty knowledge base, without Trilium's demo notes.
-        const created = await requestJson(port, "POST", "/api/setup/new-document?skipDemoDb");
-        if (created.status >= 400) throw new Error(`Creating the database failed with HTTP ${created.status}`);
+        // After "start over" in Trilium's options, it waits in its setup wizard with the notes still in
+        // place. Creating a database then erases them, so the existing one is reopened instead.
+        // Otherwise this is a new user, who gets an empty knowledge base without the demo notes.
+        const action = status.hasExistingData ? "existing/keep" : "new-document?skipDemoDb";
+        const opened = await requestJson(port, "POST", `/api/setup/${action}`);
+        if (opened.status >= 400) throw new Error(`Opening the database failed with HTTP ${opened.status}`);
         while (Date.now() < deadline) {
             const res = await requestJson(port, "GET", "/api/setup/status");
             if ((res.body as { isInitialized?: boolean })?.isInitialized) return;
             await sleep(250);
         }
-        throw new Error("Trilium did not finish creating the database in time");
+        throw new Error("Trilium did not finish opening the database in time");
     }
 
     async stop(userId: number): Promise<void> {
