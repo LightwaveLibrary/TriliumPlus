@@ -3,6 +3,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
+import { loadConfig } from "../src/config.ts";
+
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const json = (file: string) => JSON.parse(readFileSync(path.join(root, file), "utf8"));
 const source = (file: string) => readFileSync(path.join(root, file), "utf8");
@@ -23,6 +25,16 @@ describe("container and Virtualmin packaging", () => {
         expect(lock.version).toBe(version);
         expect(lock.packages[""].version).toBe(version);
         expect(json("virtualmin/triliumplus.json").version).toBe(version);
+    });
+
+    it("puts Trilium's package.json where the gateway reads the Trilium version", () => {
+        const containerfile = source("Containerfile");
+        const main = /TRILIUM_SERVER_MAIN=(\S+)/.exec(containerfile)?.[1] ?? "";
+        const packageFile = path.posix.join(path.posix.dirname(main), "../package.json");
+        expect(containerfile).toContain(`COPY apps/server/package.json ${packageFile}\n`);
+
+        const { triliumVersion } = loadConfig({ TRILIUM_SERVER_MAIN: path.join(root, "../server/dist/main.mjs") });
+        expect(triliumVersion).toBe(json("../server/package.json").version);
     });
 
     it("gives the recipe only settings the gateway reads", () => {
