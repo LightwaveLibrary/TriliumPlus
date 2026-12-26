@@ -696,7 +696,7 @@ export function createGateway(config: GatewayConfig, deps: GatewayDeps = {}): Ga
         const running = new Map(instances.status().map((s) => [s.userId, { lastActivity: s.lastActivity }]));
         const users = db.listUsers();
         const mfa = new Map(users.map((u) => { const m = methods(u); return [u.id, { totp: m.hasTotp, email: m.hasEmail }]; }));
-        return views.adminPage({ me: me(req), users, invites: db.listPendingInvites(), running, mfa, maxUsers: config.maxUsers, flash });
+        return views.adminPage({ me: me(req), users, invites: db.listPendingInvites(), running, mfa, maxUsers: config.maxUsers, version: config.version, triliumVersion: config.triliumVersion, flash });
     }
 
     plus.get("/admin", requireAdmin, (req: Req, res) => {

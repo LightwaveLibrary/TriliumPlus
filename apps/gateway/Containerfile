@@ -25,6 +25,7 @@ RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund && mkdir /data
 FROM gcr.io/distroless/nodejs24-debian13
 COPY --from=gateway /etc/passwd /etc/group /etc/
 COPY --from=trilium /src/apps/server/dist /app/trilium
+COPY apps/server/package.json /app/package.json
 COPY --from=gateway /app/gateway/node_modules /app/gateway/node_modules
 COPY apps/gateway/container/package.json /app/gateway/package.json
 COPY apps/gateway/src /app/gateway/src

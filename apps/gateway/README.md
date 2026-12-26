@@ -28,6 +28,7 @@ browser ──> gateway (:8080) ──> Trilium for user 1 (127.0.0.1, random po
   the whole `DATA_DIR` before installing a new image.
 - **Update notices** for new Trilium versions are off, and their switch is hidden in Trilium's notification
   settings, because an update arrives with a new TriliumPlus image. Watch this repository's releases for those.
+- **Version:** the bottom of the admin page shows the TriliumPlus version and the Trilium version it is built on.
 - **Starting over** from Trilium's own options doesn't erase anything here: the gateway reopens the existing
   notes the next time that user's Trilium starts.
 - **Deleting a user** moves their folder to `data/deleted/` instead of erasing it.

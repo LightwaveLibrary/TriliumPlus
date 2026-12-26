@@ -179,6 +179,8 @@ export interface AdminView {
     mfa: Map<number, { totp: boolean; email: boolean }>;
     /** 0 means no limit. */
     maxUsers: number;
+    version: string | undefined;
+    triliumVersion: string | undefined;
     flash?: { error?: string; ok?: string; link?: string; linkLabel?: string; emailed?: boolean };
 }
 
@@ -190,6 +192,11 @@ function roleOptions(selected: Role, allowAdmin: boolean): string {
 function twoFactorBadge(m: { totp: boolean; email: boolean } | undefined): string {
     const methods = [m?.totp ? "app" : "", m?.email ? "email" : ""].filter(Boolean);
     return methods.length ? ` <span class="badge" title="Two-step sign-in">2FA: ${methods.join(", ")}</span>` : ` <span class="badge warn">no 2FA</span>`;
+}
+
+function versionLine(version: string | undefined, triliumVersion: string | undefined): string {
+    const plus = version ? `TriliumPlus ${version}` : "TriliumPlus";
+    return triliumVersion ? `${plus}, built on Trilium ${triliumVersion}` : plus;
 }
 
 export function adminPage(view: AdminView): string {
@@ -229,7 +236,8 @@ export function adminPage(view: AdminView): string {
         </div>
         <div class="card"><h2>Users (${users.length})</h2><p class="muted">${running.size} with notes running now.</p>
             <table><thead><tr><th>User</th><th>Role</th><th>Last sign-in</th><th>Actions</th></tr></thead><tbody>${userRows}</tbody></table></div>
-        <p><a href="/plus/admin/insights">Usage insights</a> · <a href="/plus/admin/log">Sign-in and admin log</a>${isOwner ? ` · <a href="/plus/admin/settings">Settings: two-step sign-in and email server</a>` : ""}</p>`, { me });
+        <p><a href="/plus/admin/insights">Usage insights</a> · <a href="/plus/admin/log">Sign-in and admin log</a>${isOwner ? ` · <a href="/plus/admin/settings">Settings: two-step sign-in and email server</a>` : ""}</p>
+        <p class="muted version">${esc(versionLine(view.version, view.triliumVersion))}</p>`, { me });
 }
 
 export function auditPage(me: PageUser, entries: AuditEntry[]): string {

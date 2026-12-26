@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import net from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { createGateway, type Gateway } from "../src/app.ts";
@@ -55,6 +55,33 @@ beforeEach(async () => {
 afterEach(async () => {
     await gateway.close();
     rmSync(dataDir, { recursive: true, force: true });
+});
+
+describe("version", () => {
+    const { version } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+
+    async function versionLine(triliumMain: string): Promise<string | undefined> {
+        await gateway.close();
+        await startGateway({ TRILIUM_SERVER_MAIN: triliumMain });
+        const owner = await setupOwner();
+        const html = await (await owner.get("/plus/admin")).text();
+        return /<p class="muted version">([^<]*)<\/p>/.exec(html)?.[1];
+    }
+
+    it("shows the TriliumPlus version and the Trilium version on the admin page", async () => {
+        const main = path.join(dataDir, "trilium/dist/main.mjs");
+        mkdirSync(path.dirname(main), { recursive: true });
+        writeFileSync(main, `import ${JSON.stringify(pathToFileURL(FAKE_TRILIUM).href)};`);
+        writeFileSync(path.join(dataDir, "trilium/package.json"), JSON.stringify({ version: "9.8.7" }));
+        expect(await versionLine(main)).toBe(`TriliumPlus ${version}, built on Trilium 9.8.7`);
+    });
+
+    it("leaves out a Trilium version it cannot read", async () => {
+        const main = path.join(dataDir, "bare/dist/main.mjs");
+        mkdirSync(path.dirname(main), { recursive: true });
+        writeFileSync(main, `import ${JSON.stringify(pathToFileURL(FAKE_TRILIUM).href)};`);
+        expect(await versionLine(main)).toBe(`TriliumPlus ${version}`);
+    });
 });
 
 describe("first run", () => {
