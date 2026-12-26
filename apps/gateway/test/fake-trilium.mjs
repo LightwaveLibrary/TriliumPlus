@@ -1,15 +1,21 @@
 // Stands in for apps/server/dist/main.mjs in tests: the same setup API, and an echo of every other request.
+import { appendFileSync, existsSync } from "node:fs";
 import http from "node:http";
+import path from "node:path";
 
 const port = Number(process.env.TRILIUM_NETWORK_PORT);
+const dataDir = process.env.TRILIUM_DATA_DIR ?? ".";
+// Trilium's marker of a requested setup: it answers as not initialized, with its database in place.
+const hasExistingData = existsSync(path.join(dataDir, "setup.json"));
 let initialized = false;
 
 const server = http.createServer((req, res) => {
     if (req.url === "/api/setup/status") {
         res.setHeader("content-type", "application/json");
-        return res.end(JSON.stringify({ isInitialized: initialized }));
+        return res.end(JSON.stringify({ isInitialized: initialized, hasExistingData: hasExistingData && !initialized }));
     }
-    if (req.method === "POST" && req.url?.startsWith("/api/setup/new-document")) {
+    if (req.method === "POST" && req.url?.startsWith("/api/setup/")) {
+        appendFileSync(path.join(dataDir, "setup-calls.txt"), `${req.url}\n`);
         initialized = true;
         res.statusCode = 204;
         return res.end();

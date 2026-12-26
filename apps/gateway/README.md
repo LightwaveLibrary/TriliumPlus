@@ -26,6 +26,8 @@ browser ──> gateway (:8080) ──> Trilium for user 1 (127.0.0.1, random po
 - **Upgrading Trilium** migrates each user's database when their Trilium next starts, after saving
   `users/<id>/backup/backup-before-migration.*`. An older version then refuses to open that database, so copy
   the whole `DATA_DIR` before installing a new image.
+- **Starting over** from Trilium's own options doesn't erase anything here: the gateway reopens the existing
+  notes the next time that user's Trilium starts.
 - **Deleting a user** moves their folder to `data/deleted/` instead of erasing it.
 
 - **Two-step sign-in:** after the password, people confirm with an authenticator app (TOTP, reusing
