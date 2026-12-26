@@ -25,6 +25,10 @@ let checkCount = 0;
  * reports its own version.
  */
 export function startSoftwareUpdateCheck() {
+    if (isUpdateCheckDisabled()) {
+        return;
+    }
+
     void checkForUpdate();
 
     const onOptionChange = (option: { name: string; value: string }) => {
@@ -40,6 +44,11 @@ export function startSoftwareUpdateCheck() {
     events.subscribe(events.ENTITY_CHANGE_SYNCED, ({ entityName, entityRow }) => {
         if (entityName === "options") onOptionChange(entityRow);
     });
+}
+
+/** Whether the environment turns the check off, as TriliumPlus does: its users can't install a Trilium release. */
+export function isUpdateCheckDisabled() {
+    return process.env.TRILIUM_UPDATE_CHECK === "false";
 }
 
 /** Reads the version off a GitHub release payload, stripping the tag prefix (`v0.104.1` → `0.104.1`). */

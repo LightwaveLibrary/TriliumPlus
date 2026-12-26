@@ -26,6 +26,8 @@ browser ──> gateway (:8080) ──> Trilium for user 1 (127.0.0.1, random po
 - **Upgrading Trilium** migrates each user's database when their Trilium next starts, after saving
   `users/<id>/backup/backup-before-migration.*`. An older version then refuses to open that database, so copy
   the whole `DATA_DIR` before installing a new image.
+- **Update notices** for new Trilium versions are off, and their switch is hidden in Trilium's notification
+  settings, because an update arrives with a new TriliumPlus image. Watch this repository's releases for those.
 - **Starting over** from Trilium's own options doesn't erase anything here: the gateway reopens the existing
   notes the next time that user's Trilium starts.
 - **Deleting a user** moves their folder to `data/deleted/` instead of erasing it.
