@@ -19,7 +19,7 @@ import * as cls from "../context.js";
 import attributeService from "../../services/attributes.js";
 import { getLog } from "../../services/log.js";
 import noteService from "../../services/notes.js";
-import { getNoteTitle, newEntityId, removeFileExtension, unescapeHtml } from "../../services/utils/index.js";
+import { getNoteTitle, newEntityId, removeFileExtension, sanitizeAttributeName, unescapeHtml } from "../../services/utils/index.js";
 import { decodeUtf8, processStringOrBuffer } from "../../services/utils/binary.js";
 import protectedSessionService from "../protected_session.js";
 import { getSql } from "../sql/index.js";
@@ -28,7 +28,8 @@ import treeService from "../tree.js";
 import { convertDrawing, type ConvertedDrawing, type DrawingPdf, findDrawingPdfPath } from "./drawing.js";
 import markdownService from "./markdown.js";
 import mimeService from "./mime.js";
-import { importedAttributeName } from "./utils.js";
+import samsungNotesImportService from "./samsung_notes/importer.js";
+import { addImportedAttribute, importedAttributeName } from "./utils.js";
 import { AttachmentMeta, AttributeMeta, NoteMeta } from "../../meta.js";
 import { getArchivedLinkSuffix, getLinkTargetParameters } from "../export/rewrite_links.js";
 import { sanitizeHtml } from "../sanitizer.js";
@@ -364,12 +365,16 @@ async function importZip(taskContext: TaskContext<"importNotes">, source: ZipSou
                 attr.value = mapArchiveNoteId(attr.value);
             }
 
-            attr.name = importedAttributeName(attr.type, attr.name, taskContext.data?.safeImport);
-
             if (taskContext.data?.safeImport) {
-                attr.name = sanitizeHtml(attr.name);
+                attr.name = sanitizeAttributeName(sanitizeHtml(attr.name));
                 attr.value = sanitizeHtml(attr.value);
             }
+
+            const name = importedAttributeName(attr.type, attr.name, taskContext.data);
+            if (name === null) {
+                continue;
+            }
+            attr.name = name;
 
             attributes.push(attr);
         }
@@ -516,7 +521,7 @@ async function importZip(taskContext: TaskContext<"importNotes">, source: ZipSou
 
                 return `${attrName}="api/attachments/${target.attachmentId}/image/${title}"`;
             } else if (attrName === "src") {
-                return `src="api/images/${target.noteId}/${basename(url)}"`;
+                return `src="api/images/${target.noteId}/${encodeURIComponent(basename(url))}"`;
             }
 
             return match;
@@ -592,12 +597,12 @@ async function importZip(taskContext: TaskContext<"importNotes">, source: ZipSou
         }
 
         if (type === "relationMap" && noteMeta && typeof content === "string") {
-            const relationMapLinks = (noteMeta.attributes || []).filter((attr) => attr.type === "relation" && attr.name === "relationMapLink");
+            const relationMapLinks = (noteMeta.attributes || []).filter((attr) => attr.type === "relation" && attr.name === "relationMapLink" && attr.value?.trim());
 
             // this will replace relation map links
             for (const link of relationMapLinks) {
-                // no need to escape the regexp find string since it's a noteId which doesn't contain any special characters
-                content = content.replace(new RegExp(link.value, "g"), getNewNoteId(link.value));
+                // The archive can hold any text here, so the ID is never used as a pattern.
+                content = content.replaceAll(link.value, getNewNoteId(link.value));
             }
         }
 
@@ -764,7 +769,12 @@ async function importZip(taskContext: TaskContext<"importNotes">, source: ZipSou
             mime = mimeOverride;
         }
 
-        if (type !== "file" && type !== "image") {
+        // A second data file of a note created earlier in this import is processed as that note.
+        let note = becca.getNote(noteId);
+        const contentType = note?.type ?? type;
+        const contentMime = note?.type ? note.mime : mime;
+
+        if (contentType !== "file" && contentType !== "image") {
             content = processStringOrBuffer(content);
         }
 
@@ -786,9 +796,7 @@ async function importZip(taskContext: TaskContext<"importNotes">, source: ZipSou
             frontmatterAttributes = parsed.attributes;
         }
 
-        content = processNoteContent(noteMeta, type, mime, content, noteTitle, filePath);
-
-        let note = becca.getNote(noteId);
+        content = processNoteContent(noteMeta, contentType, contentMime, content, noteTitle, filePath);
 
         const isProtected = importRootNote.isProtected && protectedSessionService.isProtectedSessionAvailable();
 
@@ -860,7 +868,8 @@ async function importZip(taskContext: TaskContext<"importNotes">, source: ZipSou
 
             saveAttributes(note, noteMeta);
             for (const attribute of frontmatterAttributes) {
-                note.addLabel(importedAttributeName("label", attribute.name, taskContext.data?.safeImport), attribute.value);
+                addImportedAttribute(note, "label", attribute.name, attribute.value,
+                    taskContext.data);
             }
 
             trackFirstNote(note);
@@ -934,6 +943,23 @@ async function importZip(taskContext: TaskContext<"importNotes">, source: ZipSou
             }
         });
         return isPdf;
+    }
+
+    /**
+     * Imports a Samsung Notes file of a plain archive as the note it holds, in the folder note of its
+     * path, or returns `undefined` when it cannot be read, so that it stays a file. A Trilium export
+     * keeps such a file as the file note it was.
+     */
+    async function importSamsungNote(filePath: string, content: Uint8Array): Promise<BNote | undefined> {
+        const parentNoteId = getSql().transactional(() => getParentNoteId(filePath)) ?? importRootNote.noteId;
+        try {
+            const note = await samsungNotesImportService.importSdocx(taskContext, content, becca.getNoteOrThrow(parentNoteId), basename(filePath));
+            trackFirstNote(note);
+            return note;
+        } catch (e) {
+            getLog().info(`Importing '${filePath}' as a file, since it cannot be read as a Samsung Notes note: ${e}`);
+            return undefined;
+        }
     }
 
     async function prepareEntry(filePath: string, content: string | Uint8Array): Promise<BatchEntry> {
@@ -1087,6 +1113,14 @@ async function importZip(taskContext: TaskContext<"importNotes">, source: ZipSou
         } else if (filePath !== "!!!meta.json") {
             const readStart = Date.now();
             const content = await readContent();
+            if (!metaFile && filePath.toLowerCase().endsWith(".sdocx")) {
+                // The folder notes it goes into are made by the batch, so the entries before it are saved first.
+                flushBatch();
+                if (await importSamsungNote(filePath, content)) {
+                    // The Samsung Notes importer counts its note itself.
+                    return;
+                }
+            }
             const prepared = await prepareEntry(filePath, content);
             timing.read += Date.now() - readStart;
 
@@ -1146,14 +1180,20 @@ async function importZip(taskContext: TaskContext<"importNotes">, source: ZipSou
 
     // we're saving attributes and links only now so that all relation and link target notes
     // are already in the database (we don't want to have "broken" relations, not even transitionally)
+    // One transaction, as the notes are saved in batches: a commit per attribute waits for the disk
+    // each time.
     timingMark = Date.now();
-    for (const attr of attributes) {
-        if (attr.type !== "relation" || attr.value in becca.notes) {
-            new BAttribute(attr).save();
-        } else {
-            getLog().info(`Relation not imported since the target note doesn't exist: ${JSON.stringify(attr)}`);
+    getSql().transactional(() => {
+        for (const attr of attributes) {
+            if (attr.type !== "relation" || attr.value in becca.notes) {
+                // The metadata can name an attribute ID, which must not replace a row of this database.
+                const { noteId, type, name, value, position, isInheritable } = attr;
+                new BAttribute({ noteId, type, name, value, position, isInheritable }).save();
+            } else {
+                getLog().info(`Relation not imported since the target note doesn't exist: ${JSON.stringify(attr)}`);
+            }
         }
-    }
+    });
     timing.attributes = Date.now() - timingMark;
 
     getLog().info(
@@ -1244,9 +1284,16 @@ function findIdCandidates(source: string) {
     const add = (from: number, id: string, attributes: string[], isAttachment = false) =>
         candidates.push({ from, to: from + id.length, id, isAttachment, attributes });
 
-    // A Wikilink renders as a link, and its embed form (`![[…]]`) as an image.
-    for (const match of source.matchAll(/\[\[([a-zA-Z0-9_]+)(?=\?|\]\])/g)) {
-        add(match.index + 2, match[1], [ "href", "src" ]);
+    // A Wikilink renders as a link, and its embed form (`![[…]]`) as an image. Each note of the
+    // path of a `[[root/parent/noteId]]` link is a candidate, as in a `#root/…` href.
+    for (const match of source.matchAll(/\[\[((?:\w+\/)*\w+)(?=\?|\]\])/g)) {
+        let from = match.index + 2;
+        for (const id of match[1].split("/")) {
+            if (id !== "root") {
+                add(from, id, [ "href", "src" ]);
+            }
+            from += id.length + 1;
+        }
     }
 
     for (const tag of source.matchAll(/<[a-zA-Z][^<>]*>/g)) {
