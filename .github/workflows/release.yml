@@ -11,8 +11,10 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Every other job needs this one, so they are skipped with it.
   sanity-check:
     name: Sanity Check
+    if: ${{ github.repository == vars.REPO_MAIN }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
