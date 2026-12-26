@@ -135,6 +135,7 @@ describe("signing in", () => {
         expect(echo.dataDir).toBe(path.join(dataDir, "users", "1"));
         expect(echo.noAuth).toBe("true");
         expect(echo.host).toBe("127.0.0.1");
+        expect(echo.localNetwork).toBe("false");
         expect(echo.cookie ?? "").not.toContain("tplus_");
         expect(echo.forwardedFor).toBe("127.0.0.1");
     });

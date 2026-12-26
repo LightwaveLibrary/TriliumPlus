@@ -139,7 +139,10 @@ export class InstanceManager {
                 TRILIUM_NETWORK_HOST: "127.0.0.1",
                 TRILIUM_NETWORK_PORT: String(port),
                 TRILIUM_NETWORK_TRUSTEDREVERSEPROXY: "loopback",
-                TRILIUM_GENERAL_NOAUTHENTICATION: "true"
+                TRILIUM_GENERAL_NOAUTHENTICATION: "true",
+                // Every user's Trilium listens on loopback without a login, so a webhook or an
+                // email channel of one user must not reach a local address.
+                TRILIUM_NOTIFICATIONS_ALLOW_LOCAL_NETWORK_WEBHOOKS: "false"
             },
             stdio: ["ignore", "pipe", "pipe"]
         });

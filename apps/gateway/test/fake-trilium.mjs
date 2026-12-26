@@ -25,7 +25,8 @@ const server = http.createServer((req, res) => {
         noAuth: process.env.TRILIUM_GENERAL_NOAUTHENTICATION,
         host: process.env.TRILIUM_NETWORK_HOST,
         scripting: process.env.TRILIUM_SECURITY_BACKEND_SCRIPTING_ENABLED ?? null,
-        sqlConsole: process.env.TRILIUM_SECURITY_SQL_CONSOLE_ENABLED ?? null
+        sqlConsole: process.env.TRILIUM_SECURITY_SQL_CONSOLE_ENABLED ?? null,
+        localNetwork: process.env.TRILIUM_NOTIFICATIONS_ALLOW_LOCAL_NETWORK_WEBHOOKS ?? null
     }));
 });
 
