@@ -13,6 +13,7 @@ import port from "../services/port.js";
 import openID from "../services/open_id.js";
 import { isDev, isElectron, isMac, supportsBackgroundMaterial } from "../services/utils.js";
 import { getSecondFactorCheck } from "../services/second_factor.js";
+import { isUpdateCheckDisabled } from "../services/software_update.js";
 import { getKnownCpuArchMismatch } from "./api/system_info.js";
 import { generateCsrfToken } from "./csrf_protection.js";
 
@@ -70,6 +71,7 @@ export function bootstrap(req: Request, res: Response) {
         triliumVersion: packageJson.version,
         device: view,
         TRILIUM_SAFE_MODE: !!process.env.TRILIUM_SAFE_MODE,
+        updateCheckDisabled: isUpdateCheckDisabled(),
         instanceName: config.General ? config.General.instanceName : null,
         // The desktop renderer loads from trilium-app://, so location-based
         // ws:// URL derivation no longer works there. Send an absolute URL.

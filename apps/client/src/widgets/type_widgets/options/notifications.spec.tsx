@@ -461,6 +461,17 @@ describe("the categories card", () => {
         await flip(updates);
         expect(save).toHaveBeenLastCalledWith("checkForUpdates", "false");
     });
+
+    it("leaves out the check for updates where the server turns it off", async () => {
+        window.glob.updateCheckDisabled = true;
+        try {
+            const page = await open();
+            expect(page.querySelector("input[id^='notification-category-general']")).not.toBeNull();
+            expect(page.querySelector("input[id^='check-for-updates']")).toBeNull();
+        } finally {
+            delete window.glob.updateCheckDisabled;
+        }
+    });
 });
 
 describe("the reminders card", () => {

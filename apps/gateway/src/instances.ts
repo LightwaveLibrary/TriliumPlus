@@ -149,7 +149,9 @@ export class InstanceManager {
                 TRILIUM_GENERAL_NOAUTHENTICATION: "true",
                 // Every user's Trilium listens on loopback without a login, so a webhook or an
                 // email channel of one user must not reach a local address.
-                TRILIUM_NOTIFICATIONS_ALLOW_LOCAL_NETWORK_WEBHOOKS: "false"
+                TRILIUM_NOTIFICATIONS_ALLOW_LOCAL_NETWORK_WEBHOOKS: "false",
+                // Trilium's own releases are not TriliumPlus updates, and users can't install them.
+                TRILIUM_UPDATE_CHECK: "false"
             },
             stdio: ["ignore", "pipe", "pipe"]
         });

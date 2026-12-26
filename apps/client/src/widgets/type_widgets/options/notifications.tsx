@@ -228,13 +228,15 @@ function CategorySettings() {
                     />
                 </OptionCardSection>
             ))}
-            <OptionCardSection
-                name="check-for-updates"
-                label={t("notification_settings.categories.softwareUpdate")}
-                description={t("notification_settings.software_updates_description")}
-            >
-                <FormToggle currentValue={checkForUpdates} onChange={setCheckForUpdates} />
-            </OptionCardSection>
+            {!glob.updateCheckDisabled && (
+                <OptionCardSection
+                    name="check-for-updates"
+                    label={t("notification_settings.categories.softwareUpdate")}
+                    description={t("notification_settings.software_updates_description")}
+                >
+                    <FormToggle currentValue={checkForUpdates} onChange={setCheckForUpdates} />
+                </OptionCardSection>
+            )}
         </Card>
     );
 }

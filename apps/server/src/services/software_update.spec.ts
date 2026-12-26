@@ -76,6 +76,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+    vi.unstubAllEnvs();
     vi.unstubAllGlobals();
     vi.useRealTimers();
 });
@@ -134,6 +135,16 @@ describe("startSoftwareUpdateCheck", () => {
 
         changeOption("ENTITY_CHANGED", false);
         expect(ctrl.dismissTransient).toHaveBeenCalledWith("trilium:software-update", "ownerToken");
+    });
+
+    it("never asks GitHub where the environment turns the check off, whatever the option says", async () => {
+        vi.stubEnv("TRILIUM_UPDATE_CHECK", "false");
+        await start();
+        changeOption("ENTITY_CHANGED", true);
+        await vi.advanceTimersByTimeAsync(0);
+
+        expect(fetchMock).not.toHaveBeenCalled();
+        expect(ctrl.putTransient).not.toHaveBeenCalled();
     });
 
     it("ignores the changes of other options and of other entities", async () => {

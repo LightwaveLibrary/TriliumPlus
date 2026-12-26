@@ -343,6 +343,21 @@ describe("bootstrap payloads", () => {
         expect(state.current.logInfo).toEqual([ "CSRF token generation: Failed", "CSRF token generation: Successful" ]);
     });
 
+    it("tells the client whether the environment turns the update check off", () => {
+        const updateCheckDisabled = () => {
+            const { res, body } = makeRes();
+            bootstrap(makeReq({ loggedIn: true }), res);
+            return body().updateCheckDisabled;
+        };
+        expect(updateCheckDisabled()).toBe(false);
+        vi.stubEnv("TRILIUM_UPDATE_CHECK", "false");
+        try {
+            expect(updateCheckDisabled()).toBe(true);
+        } finally {
+            vi.unstubAllEnvs();
+        }
+    });
+
     it("gives the renderer loopback URLs with the configured protocol and the window chrome options", () => {
         state.current.config = { General: { instanceName: "work" }, Network: { https: true } };
         state.current.optionMap = { nativeTitleBarVisible: "false", backgroundEffects: "true" };
