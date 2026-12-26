@@ -1,229 +1,164 @@
-# Trilium Notes
+# TriliumPlus
 
-![GitHub Sponsors](https://img.shields.io/github/sponsors/eliandoran) ![LiberaPay patrons](https://img.shields.io/liberapay/patrons/ElianDoran)  
-![Docker Pulls](https://img.shields.io/docker/pulls/triliumnext/trilium)
-![GitHub Downloads (all assets, all releases)](https://img.shields.io/github/downloads/triliumnext/trilium/total)  
-[![Translation status](https://hosted.weblate.org/widget/trilium/svg-badge.svg)](https://hosted.weblate.org/engage/trilium/)
+**[Trilium Notes](https://github.com/TriliumNext/Trilium) for a whole organization.** One server, one address, and a private notebook for every person.
 
-<!-- translate:off -->
-<!-- LANGUAGE SWITCHER -->
-[Arabic](./docs/README-ar.md) | [Chinese (Simplified Han script)](./docs/README-ZH_CN.md) | [Chinese (Traditional Han script)](./docs/README-ZH_TW.md) | [Czech](./docs/README-cs.md) | [English (United Kingdom)](./docs/README-en_GB.md) | [English](./docs/README.md) | [French](./docs/README-fr.md) | [German](./docs/README-de.md) | [Greek](./docs/README-el.md) | [Indonesian](./docs/README-id.md) | [Irish](./docs/README-ga.md) | [Italian](./docs/README-it.md) | [Japanese](./docs/README-ja.md) | [Korean](./docs/README-ko.md) | [Polish](./docs/README-pl.md) | [Romanian](./docs/README-ro.md) | [Russian](./docs/README-ru.md) | [Spanish](./docs/README-es.md) | [Ukrainian](./docs/README-uk.md) | [Urdu](./docs/README-ur.md) | [Uyghur](./docs/README-ug.md) | [Vietnamese](./docs/README-vi.md)
-<!-- translate:on -->
+Trilium is a free, open-source app for building large personal knowledge bases, and it is made for one person per server. TriliumPlus puts a sign-in gateway in front of it: each person signs in with their own account and gets their own Trilium with their own database, and administrators manage everyone from one place.
 
-Trilium Notes is a free and open-source, cross-platform hierarchical note taking application with focus on building large personal knowledge bases.
+<img src="./docs/triliumplus/users.png" alt="The TriliumPlus admin page, with an invite form and a list of users with their roles, last sign-in and actions" width="800">
 
-Looking for "Trillium Notes"? The project's canonical spelling is "Trilium Notes", with one `l`.
+[Quick start](#quick-start) · [Install on a server](#install-on-a-server) · [Roles](#roles) · [Differences from Trilium](#differences-from-trilium) · [Configuration](#configuration) · [Development](#development)
 
-<img src="./docs/app.png" alt="Trilium Screenshot" width="1000">
+## What TriliumPlus adds
 
-## ⏬ Download
-- [Latest release](https://github.com/TriliumNext/Trilium/releases/latest) – stable version, recommended for most users.
-- [Nightly build](https://github.com/TriliumNext/Trilium/releases/tag/nightly) – unstable development version, updated daily with the latest features and fixes.
+- **Separate accounts.** People join by a one-time invite link that lasts 72 hours. There is no open sign-up.
+- **Private notes for each person.** Everyone has their own Trilium process and their own database. Members can't open each other's notes, and the admin pages don't show note content.
+- **Two-step sign-in.** People confirm with an authenticator app, an emailed code or a recovery code. It is required for everyone by default; the owner can limit it to administrators or make it optional.
+- **User management.** Administrators can invite, disable and delete people, and reset their passwords and two-step sign-in. Deleting someone moves their notes to a `deleted` folder on the server instead of erasing them.
+- **Usage insights.** See who is active, who has gone quiet, and how many notes and how much storage each person has. The table downloads as CSV.
+- **Sign-in and admin log.** Sign-ins, failed attempts and admin actions are kept for 90 days.
+- **Email.** With a mail server set up, TriliumPlus emails invites, reset links, sign-in codes and security notices. Without one, administrators copy the invite and reset links and send them themselves.
+- **A user limit.** 50 accounts by default; change it with `MAX_USERS`.
 
-## 📚 Documentation
+<img src="./docs/triliumplus/insights.png" alt="The usage insights page, with totals, a chart of people active each day and a table of activity per user" width="800">
 
-**Visit our comprehensive documentation at [docs.triliumnotes.org](https://docs.triliumnotes.org/)**
+### What each person gets
 
-Our documentation is available in multiple formats:
-- **Online Documentation**: Browse the full documentation at [docs.triliumnotes.org](https://docs.triliumnotes.org/)
-- **In-App Help**: Press `F1` within Trilium to access the same documentation directly in the application
-- **GitHub**: Navigate through the [User Guide](./docs/User%20Guide/User%20Guide/) in this repository
+Inside their account, everyone has the full Trilium web app:
 
-### Quick Links
-- [Getting Started Guide](https://docs.triliumnotes.org/)
-- [Installation Instructions](https://docs.triliumnotes.org/user-guide/setup)
-- [Docker Setup](https://docs.triliumnotes.org/user-guide/setup/server/installation/docker)
-- [Upgrading TriliumNext](https://docs.triliumnotes.org/user-guide/setup/upgrading)
-- [Basic Concepts and Features](https://docs.triliumnotes.org/user-guide/concepts/notes)
-- [Patterns of Personal Knowledge Base](https://docs.triliumnotes.org/user-guide/misc/patterns-of-personal-knowledge)
+- A note tree of any depth, where one note can appear in [several places](https://docs.triliumnotes.org/user-guide/concepts/notes/cloning)
+- A rich text editor with tables, images, math and [Markdown shortcuts](https://docs.triliumnotes.org/user-guide/note-types/text/markdown-formatting), plus [code notes](https://docs.triliumnotes.org/user-guide/note-types/code) with syntax highlighting
+- Canvas drawings, mind maps, [relation maps](https://docs.triliumnotes.org/user-guide/note-types/relation-map) and [geo maps](https://docs.triliumnotes.org/user-guide/collections/geomap)
+- Full-text search, [attributes](https://docs.triliumnotes.org/user-guide/advanced-usage/attributes) and [note revisions](https://docs.triliumnotes.org/user-guide/concepts/notes/note-revisions)
+- [Protected notes](https://docs.triliumnotes.org/user-guide/concepts/notes/protected-notes), encrypted with a password of their own
+- A [mobile layout](https://docs.triliumnotes.org/user-guide/setup/mobile-frontend) for phones and tablets
 
-## 🎁 Features
+The [Trilium documentation](https://docs.triliumnotes.org/) covers all of this, and pressing `F1` in the app opens the same help.
 
-* Notes can be arranged into arbitrarily deep tree. Single note can be placed into multiple places in the tree (see [cloning](https://docs.triliumnotes.org/user-guide/concepts/notes/cloning))
-* Rich WYSIWYG note editor including e.g. tables, images and [math](https://docs.triliumnotes.org/user-guide/note-types/text) with markdown [autoformat](https://docs.triliumnotes.org/user-guide/note-types/text/markdown-formatting)
-* Support for editing [notes with source code](https://docs.triliumnotes.org/user-guide/note-types/code), including syntax highlighting
-* Fast and easy [navigation between notes](https://docs.triliumnotes.org/user-guide/concepts/navigation/note-navigation), full text search and [note hoisting](https://docs.triliumnotes.org/user-guide/concepts/navigation/note-hoisting)
-* Seamless [note versioning](https://docs.triliumnotes.org/user-guide/concepts/notes/note-revisions)
-* Note [attributes](https://docs.triliumnotes.org/user-guide/advanced-usage/attributes) can be used for note organization, querying and advanced [scripting](https://docs.triliumnotes.org/user-guide/scripts)
-* UI available in English, German, Spanish, French, Romanian, and Chinese (simplified and traditional)
-* Direct [OpenID and TOTP integration](https://docs.triliumnotes.org/user-guide/setup/server/mfa) for more secure login
-* [Synchronization](https://docs.triliumnotes.org/user-guide/setup/synchronization) with self-hosted sync server
-  * there are [3rd party services for hosting synchronisation server](https://docs.triliumnotes.org/user-guide/setup/server/cloud-hosting)
-* [Sharing](https://docs.triliumnotes.org/user-guide/advanced-usage/sharing) (publishing) notes to public internet
-* Strong [note encryption](https://docs.triliumnotes.org/user-guide/concepts/notes/protected-notes) with per-note granularity
-* Sketching diagrams, based on [Excalidraw](https://excalidraw.com/) (note type "canvas")
-* [Relation maps](https://docs.triliumnotes.org/user-guide/note-types/relation-map) and [note/link maps](https://docs.triliumnotes.org/user-guide/note-types/note-map) for visualizing notes and their relations
-* Mind maps, based on [Mind Elixir](https://docs.mind-elixir.com/)
-* [Geo maps](https://docs.triliumnotes.org/user-guide/collections/geomap) with location pins and GPX tracks
-* [Scripting](https://docs.triliumnotes.org/user-guide/scripts) - see [Advanced showcases](https://docs.triliumnotes.org/user-guide/advanced-usage/advanced-showcases)
-* [REST API](https://docs.triliumnotes.org/user-guide/advanced-usage/etapi) for automation
-* Scales well in both usability and performance upwards of 100 000 notes
-* Touch optimized [mobile frontend](https://docs.triliumnotes.org/user-guide/setup/mobile-frontend) for smartphones and tablets
-* Built-in [dark theme](https://docs.triliumnotes.org/user-guide/concepts/themes), support for user themes
-* [Evernote](https://docs.triliumnotes.org/user-guide/concepts/import-export/import-from-apps/evernote.html) and [Markdown import & export](https://docs.triliumnotes.org/user-guide/concepts/import-export/markdown)
-* [Web Clipper](https://docs.triliumnotes.org/user-guide/setup/web-clipper) for easy saving of web content
-* Customizable UI (sidebar buttons, user-defined widgets, ...)
-* [Metrics](https://docs.triliumnotes.org/user-guide/advanced-usage/metrics), along with a Grafana Dashboard.
+## Quick start
 
-✨ Check out the following third-party resources/communities for more TriliumNext related goodies:
+To try it on your own computer with Docker (or Podman, with `podman` in place of `docker`):
 
-- [awesome-trilium](https://github.com/Nriver/awesome-trilium) for 3rd party themes, scripts, plugins and more.
-- [TriliumRocks!](https://trilium.rocks/) for tutorials, guides, and much more.
+```bash
+docker run -d --name triliumplus -p 127.0.0.1:8080:8080 -v triliumplus:/data \
+  -e PUBLIC_URL=http://localhost:8080 \
+  docker.io/texasman35/triliumplus:latest
+```
 
-## ❓Why TriliumNext?
+1. Open http://localhost:8080 and create the administrator account. The first person to open a new server becomes its owner.
+2. Set up two-step sign-in with an authenticator app, and save the recovery codes.
+3. Open **Organization admin** from Trilium's main menu, enter a colleague's email and choose **Create invite**.
+4. Send them the link. They choose a password, set up two-step sign-in and land in their own empty notebook.
 
-The original Trilium developer ([Zadam](https://github.com/zadam)) has graciously given the Trilium repository to the community project which resides at https://github.com/TriliumNext
+The image is built for `amd64`. The [`docker-compose.yml`](./docker-compose.yml) in this repository comes from Trilium and starts the single-user app, not TriliumPlus.
 
-### ⬆️Migrating from Zadam/Trilium?
+## Install on a server
 
-There are no special migration steps to migrate from a zadam/Trilium instance to a TriliumNext/Trilium instance. Simply [install TriliumNext/Trilium](#-installation) as usual and it will use your existing database.
+Put TriliumPlus behind a reverse proxy that handles HTTPS and passes WebSocket connections. Set the administrator up front, so that a stranger can't reach the setup page first:
 
-Versions up to and including [v0.90.4](https://github.com/TriliumNext/Trilium/releases/tag/v0.90.4) are compatible with the latest zadam/trilium version of [v0.63.7](https://github.com/zadam/trilium/releases/tag/v0.63.7). Any later versions of TriliumNext/Trilium have their sync versions incremented which prevents direct migration.
+```yaml
+services:
+  triliumplus:
+    image: docker.io/texasman35/triliumplus:latest
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - triliumplus:/data
+    environment:
+      PUBLIC_URL: https://notes.example.org
+      INITIAL_ADMIN_EMAIL: it@example.org
+      INITIAL_ADMIN_PASSWORD: change-this-long-passphrase   # 12 characters or more
+      MAX_USERS: "50"
 
-## 💬 Discuss with us
+volumes:
+  triliumplus:
+```
 
-Feel free to join our official conversations. We would love to hear what features, suggestions, or issues you may have!
+**Virtualmin:** [`apps/gateway/virtualmin/triliumplus.json`](./apps/gateway/virtualmin/triliumplus.json) is a ready-made recipe for rootless Podman. Follow the [Virtualmin steps](./apps/gateway/README.md#installing-on-virtualmin-rootless-podman).
 
-- [Matrix](https://matrix.to/#/#triliumnext:matrix.org) (For synchronous discussions.)
-  - The `General` Matrix room is also bridged to [XMPP](xmpp:discuss@trilium.thisgreat.party?join)
-- [Github Discussions](https://github.com/TriliumNext/Trilium/discussions) (For asynchronous discussions.)
-- [Github Issues](https://github.com/TriliumNext/Trilium/issues) (For bug reports and feature requests.)
+**Memory:** plan for about 1 GB free to start with. Each person's Trilium uses about 130 MB while they are signed in and active, and stops after 30 minutes without traffic.
 
-## 🏗 Installation
+**Backups:** everything is in `/data`: the accounts, each person's notes under `users/`, and the key that encrypts stored secrets. Stop the container, copy the whole folder, and start it again. If you set `SECRET_KEY` yourself, keep a copy of it too.
 
-### Windows / MacOS
+**Updates:** pull the new image and recreate the container with the same volume and settings. The [releases](https://github.com/magazinebrute/trilliumplus/releases) list each version.
 
-Download the binary release for your platform from the [latest release page](https://github.com/TriliumNext/Trilium/releases/latest), unzip the package and run the `trilium` executable.
+## Roles
 
-### Linux
+| | Member | Administrator | Owner |
+| --- | :---: | :---: | :---: |
+| Use their own private notes | ✓ | ✓ | ✓ |
+| Invite, disable, reset and delete members | | ✓ | ✓ |
+| See usage insights and the log | | ✓ | ✓ |
+| Make or remove administrators | | | ✓ |
+| Set the two-step sign-in policy and email server | | | ✓ |
 
-If your distribution is listed in the table below, use your distribution's package.
+The owner is the account created first, and there is one per server.
 
-[![Packaging status](https://repology.org/badge/vertical-allrepos/trilium.svg)](https://repology.org/project/trilium/versions)
+## Differences from Trilium
 
-You may also download the binary release for your platform from the [latest release page](https://github.com/TriliumNext/Trilium/releases/latest), unzip the package and run the `trilium` executable.
+TriliumPlus gives each person a separate notebook. It is not a shared workspace, so consider these before you choose it:
 
-TriliumNext is also provided as a Flatpak, but not yet published on FlatHub.
+- **No shared notes.** People can't edit a note together or open each other's notes. To hand notes over, export them and have the other person import the file.
+- **No public share links.** Every page needs a sign-in, so Trilium's note sharing can't reach the public.
+- **Browser only.** Syncing with the Trilium desktop app or mobile apps, the web clipper and the ETAPI REST API are turned off, because they sign in without the gateway.
+- **Backend scripts and the SQL console are off.** Someone who has them can read every other person's notes. Read [the warning](./apps/gateway/README.md#backend-scripting-and-the-sql-console) before turning them on.
 
-### Browser (any OS)
+Whoever runs the server can read the files in `/data`, as with any self-hosted app. Protected notes stay encrypted there.
 
-If you use a server installation (see below), you can directly access the web interface (which is almost identical to the desktop app).
+### Moving from Trilium
 
-Currently only the latest versions of Chrome & Firefox are supported (and tested).
+1. In your current Trilium, right-click the top note, choose **Export**, and pick **This note & all descendants** and the HTML format.
+2. Sign in to TriliumPlus, right-click the note to import under, choose **Import** and select the ZIP file.
 
-### Mobile
+The notes belong to whoever imports them, so each person imports their own.
 
-To use TriliumNext on a mobile device, you can use a mobile web browser to access the mobile interface of a server installation (see below).
+## Configuration
 
-See issue https://github.com/TriliumNext/Trilium/issues/4962 for more information on mobile app support.
+These are the settings most servers need. The [gateway README](./apps/gateway/README.md#running-it) lists all of them.
 
-#### TriliumDroid
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `PUBLIC_URL` | from the request | The site's address, used in invite and reset links |
+| `INITIAL_ADMIN_EMAIL`, `INITIAL_ADMIN_PASSWORD` | | Creates the owner on an empty server |
+| `MAX_USERS` | `50` | Most accounts allowed, counting disabled accounts and pending invites; `0` for no limit |
+| `MFA_POLICY` | `all` | Who must use two-step sign-in: `all`, `admins` or `optional` |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | | Mail server |
+| `SECRET_KEY` | generated in `/data` | Encrypts stored secrets; don't change it after setup |
+| `IDLE_MINUTES` | `30` | Stops a person's Trilium after this long without traffic |
 
-If you prefer a native Android app, you can use [TriliumDroid](https://apt.izzysoft.de/fdroid/index/apk/eu.fliegendewurst.triliumdroid).
-Report bugs and missing features at [their repository](https://github.com/FliegendeWurst/TriliumDroid).
-Note: It is best to disable automatic updates on your server installation (see below) when using TriliumDroid since the sync version must match between Trilium and TriliumDroid.
+The owner can also set the two-step policy and mail server in the app, under **Organization admin**, **Settings**. A value set by a variable is read-only there.
 
-#### Pocket Trilium
+## How it works
 
-If you want a full-featured native Android app, check out [Pocket Trilium](https://github.com/Nriver/pocket-trilium).
-It runs a complete Trilium instance on your phone, supports full offline use, and allows you to sync with your server.
+```
+browser ──> gateway (:8080) ──> Trilium for user 1 (own process and database)
+                            ──> Trilium for user 2 (own process and database)
+```
 
-#### Trinote
+The gateway in [`apps/gateway`](./apps/gateway) handles accounts, sign-in and the admin pages, starts a Trilium for each person who signs in, and passes their traffic to it. Requests from anyone signed out never reach a Trilium. The rest of this repository is Trilium itself, currently version 0.108.0.
 
-If you want a native iOS app, you can use [Trinote](https://apps.apple.com/us/app/trinote/id6761228249), an open-source client for your self-hosted Trilium / TriliumNext server.
-It lets you browse and organize your note tree, search for notes on the server, read and edit all note types (text, code, mindmap, spreadsheet, geomap, canvas, etc.), and keeps notes available and editable offline.
-Here's the [repo](https://github.com/StephenArg/Trinote) if you're interested in contributing and here's the [discord](https://discord.com/invite/ghjJG56EUS) server if you have any feedback or suggestions you want to discuss.
+## Development
 
-### Server
+You need Node.js 22.18 or later and pnpm.
 
-To install TriliumNext on your own server (including via Docker from [Dockerhub](https://hub.docker.com/r/triliumnext/trilium)) follow [the server installation docs](https://docs.triliumnotes.org/user-guide/setup/server).
-
-
-## 💻 Contribute
-
-### Translations
-
-If you are a native speaker, help us translate Trilium by heading over to our [Weblate page](https://hosted.weblate.org/engage/trilium/).
-
-Here's the language coverage we have so far:
-
-[![Translation status](https://hosted.weblate.org/widget/trilium/multi-auto.svg)](https://hosted.weblate.org/engage/trilium/)
-
-### Code
-
-Download the repository, install dependencies using `pnpm` and then run the server (available at http://localhost:8080):
-```shell
-git clone https://github.com/TriliumNext/Trilium.git
-cd Trilium
+```bash
+git clone https://github.com/magazinebrute/trilliumplus.git
+cd trilliumplus
 pnpm install
-pnpm run server:start
+pnpm server:build     # builds the Trilium that the gateway starts for each user
+pnpm gateway:start    # http://localhost:8080
+pnpm gateway:test
 ```
 
-### Documentation
+Pushing a tag such as `plus-v0.1.0` tests the gateway and publishes the image. See the [gateway README](./apps/gateway/README.md) for how it is built, and Trilium's [developer guide](./docs/Developer%20Guide/Developer%20Guide) for the rest of the code.
 
-Download the repository, install dependencies using `pnpm` and then run the environment required to edit the documentation:
-```shell
-git clone https://github.com/TriliumNext/Trilium.git
-cd Trilium
-pnpm install
-pnpm edit-docs:edit-docs
-```
+Report problems with accounts, sign-in, the admin pages or installation in [this repository's issues](https://github.com/magazinebrute/trilliumplus/issues). If a problem also happens in plain Trilium, report it to [the Trilium project](https://github.com/TriliumNext/Trilium/issues).
 
-Alternatively, if you have Nix installed:
-```shell
-# Run directly
-nix run .#edit-docs
+## Credits
 
-# Or install to your profile
-nix profile install .#edit-docs
-trilium-edit-docs
-```
+TriliumPlus is an independent project built on [Trilium Notes](https://github.com/TriliumNext/Trilium) and is not run by the Trilium team. The notes app is their work. To support it, sponsor its main developer, [Elian Doran](https://github.com/sponsors/eliandoran), or [help translate it](https://hosted.weblate.org/engage/trilium/).
 
-
-### Building the Executable
-Download the repository, install dependencies using `pnpm` and then build the desktop app for Windows:
-```shell
-git clone https://github.com/TriliumNext/Trilium.git
-cd Trilium
-pnpm install
-pnpm run --filter desktop electron-forge:make --arch=x64 --platform=win32
-```
-
-For more details, see the [development docs](https://github.com/TriliumNext/Trilium/tree/main/docs/Developer%20Guide/Developer%20Guide).
-
-### Developer Documentation
-
-Please view the [documentation guide](https://github.com/TriliumNext/Trilium/blob/main/docs/Developer%20Guide/Developer%20Guide/Environment%20Setup.md) for details. If you have more questions, feel free to reach out via the links described in the "Discuss with us" section above.
-
-## 💖 Sponsors
-
-<table>
-  <tr>
-    <td align="center" width="25%">
-      <a href="https://www.netperfect.fr">
-        <img src="https://www.netperfect.fr/sites/default/files/Logo%20NetPerfect%20V4%20250px_0.png" width="64" alt="NetPerfect logo" /><br />
-        <b>NetPerfect</b>
-      </a>
-      <br />EV certificate &amp; Windows CI
-    </td>
-    <td align="center" width="50%">
-      <a href="https://ckeditor.com/ckeditor-5/features/">
-        <img src="./docs/logo-ck.svg" width="180" alt="CKEditor logo" /><br />
-        <b>CKEditor</b>
-      </a>
-      <br />Premium editor features
-    </td>
-    <td align="center" width="25%">
-      <a href="https://dosu.dev/">
-        <img src="https://dosu.dev/hero-new/dosu-icon.svg" width="64" height="64" alt="Dosu logo" /><br />
-        <b>Dosu</b>
-      </a>
-      <br />Automated GitHub support
-    </td>
-  </tr>
-</table>
-
-## 👏 Shoutouts
+The Trilium project thanks:
 
 * [zadam](https://github.com/zadam) for the original concept and implementation of the application.
 * [Sarah Hussein](https://github.com/Sarah-Hussein) for designing the application icon.
@@ -247,19 +182,9 @@ Trilium would not be possible without the technologies behind it:
 * [Mind Elixir](https://github.com/SSShooter/mind-elixir-core) - providing the mind map functionality.
 * [Leaflet](https://github.com/Leaflet/Leaflet) - for rendering geographical maps.
 * [Tabulator](https://github.com/olifolkerd/tabulator) - for the interactive table used in collections.
-* [FancyTree](https://github.com/mar10/fancytree) - feature-rich tree library without real competition. 
+* [FancyTree](https://github.com/mar10/fancytree) - feature-rich tree library without real competition.
 
-## 🤝 Support
-
-Trilium is built and maintained with [hundreds of hours of work](https://github.com/TriliumNext/Trilium/graphs/commit-activity). Your support keeps it open-source, improves features, and covers costs such as hosting.
-
-Consider supporting the main developer ([eliandoran](https://github.com/eliandoran)) of the application via:
-
-- [GitHub Sponsors](https://github.com/sponsors/eliandoran)
-- [PayPal](https://paypal.me/eliandoran)
-- [Buy Me a Coffee](https://buymeacoffee.com/eliandoran)
-
-## 🔑 License
+## License
 
 Copyright 2017-2025 zadam, Elian Doran, and other contributors
 
