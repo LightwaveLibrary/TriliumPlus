@@ -1,5 +1,6 @@
 import "./InkRails.css";
 
+import clsx from "clsx";
 import type { ComponentChildren, CSSProperties } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 
@@ -8,6 +9,7 @@ import options from "../../../services/options";
 import { DEFAULT_COLOR_PALETTE } from "../../react/ColorPicker";
 import { useSpacedUpdate } from "../../react/hooks/dom";
 import { useTriliumOption } from "../../react/hooks/options";
+import { useStaticTooltip } from "../../react/hooks/tooltip";
 import OverlayControlGroup, { OverlayControlButton } from "../../react/OverlayControlGroup";
 import { AUTO_COLOR, type InkTool } from "./ink_document";
 import type { WritingHand } from "./HandwritingToolbar";
@@ -59,6 +61,10 @@ interface InkRailProps {
  * The color and the thickness of the pen or the highlighter, on a rail down the side of the note:
  * steps and the value of the thickness, its three presets, then the colors. The custom color
  * swatch applies `customColor`, and opens the color picker when that color is in use or unset.
+ *
+ * iPadOS opens the picker of an `<input type="color">` for a tap on the input itself, not for a
+ * scripted `click()`, and Safari on a Mac attaches the picker to the input's box, which needs a
+ * size. The input therefore lies over the swatch, unseen, while a press opens it.
  */
 export function InkRail({ tool, color, size, customColor, palette, hand, onChange }: InkRailProps) {
     const customInputRef = useRef<HTMLInputElement>(null);
@@ -66,11 +72,19 @@ export function InkRail({ tool, color, size, customColor, palette, hand, onChang
     const colors = useMemo(() => [ ...(tool === "pen" ? [ AUTO_COLOR ] : []), ...palette ], [ tool, palette ]);
     const isCustomColor = color !== undefined && !colors.includes(color);
     const swatchColor = isCustomColor ? color : customColor;
+    const appliesCustomColor = !!customColor && swatchColor !== color;
+    const customTitle = t("handwriting.color_custom");
+    const titlePosition = titlePositionFor(hand);
+    const pickerTooltip = useMemo(() => ({
+        title: customTitle, placement: titlePosition, fallbackPlacements: [ titlePosition ],
+        animation: false, trigger: "hover" as const
+    }), [ customTitle, titlePosition ]);
+    useStaticTooltip(customInputRef, pickerTooltip);
     const setSize = (newSize: number) => onChange({ size: Math.min(MAX_SIZE, Math.max(MIN_SIZE, newSize)) });
 
     return (
         <Rail>
-            <OverlayControlGroup vertical titlePosition={titlePositionFor(hand)}>
+            <OverlayControlGroup vertical titlePosition={titlePosition}>
                 <OverlayControlButton
                     title={t("handwriting.thicker")}
                     icon="bx-plus"
@@ -92,7 +106,7 @@ export function InkRail({ tool, color, size, customColor, palette, hand, onChang
                 />
             </OverlayControlGroup>
 
-            <OverlayControlGroup vertical titlePosition={titlePositionFor(hand)}>
+            <OverlayControlGroup vertical titlePosition={titlePosition}>
                 {sizes.map((presetSize, index) => (
                     <OverlayControlButton
                         key={presetSize}
@@ -104,7 +118,7 @@ export function InkRail({ tool, color, size, customColor, palette, hand, onChang
                 ))}
             </OverlayControlGroup>
 
-            <OverlayControlGroup vertical titlePosition={titlePositionFor(hand)}>
+            <OverlayControlGroup vertical titlePosition={titlePosition}>
                 {colors.map((preset) => (
                     <OverlayControlButton
                         key={preset}
@@ -114,27 +128,26 @@ export function InkRail({ tool, color, size, customColor, palette, hand, onChang
                         onClick={() => onChange({ color: preset })}
                     />
                 ))}
+                {/* The browser's own color picker. The keyboard reaches it through the button. */}
+                <input
+                    ref={customInputRef}
+                    type="color"
+                    className={clsx("handwriting-custom-color", !appliesCustomColor && "covers-swatch")}
+                    value={swatchColor?.startsWith("#") ? swatchColor : "#000000"}
+                    onChange={(e) => onChange({ color: e.currentTarget.value, customColor: e.currentTarget.value })}
+                    tabIndex={-1}
+                    aria-hidden="true"
+                />
                 <OverlayControlButton
-                    title={t("handwriting.color_custom")}
+                    title={customTitle}
                     text={<span className="handwriting-swatch handwriting-swatch-custom" style={swatchColor ? swatchStyle(swatchColor) : undefined} />}
                     active={isCustomColor}
                     onClick={() => {
-                        if (customColor && swatchColor !== color) onChange({ color: customColor });
+                        if (appliesCustomColor) onChange({ color: customColor });
                         else customInputRef.current?.click();
                     }}
                 />
             </OverlayControlGroup>
-
-            {/* The browser's own color picker, which the custom color button opens. */}
-            <input
-                ref={customInputRef}
-                type="color"
-                className="handwriting-custom-color"
-                value={swatchColor?.startsWith("#") ? swatchColor : "#000000"}
-                onChange={(e) => onChange({ color: e.currentTarget.value, customColor: e.currentTarget.value })}
-                tabIndex={-1}
-                aria-hidden="true"
-            />
         </Rail>
     );
 }
@@ -147,7 +160,7 @@ function getColorName(color: string) {
 }
 
 /** The tooltips of a rail open toward the middle of the note: a left hand puts the rail on the right edge. */
-function titlePositionFor(hand: WritingHand) {
+function titlePositionFor(hand: WritingHand): "left" | "right" {
     return hand === "left" ? "left" : "right";
 }
 
@@ -226,6 +239,11 @@ function Rail({ children }: { children: ComponentChildren }) {
         };
         rail.addEventListener("pointerup", onTouchEnd, listener);
         rail.addEventListener("pointercancel", onTouchEnd, listener);
+        // The mouse events of a tap follow its `pointerup`. This one would focus the color picker,
+        // which opens it on iPadOS.
+        rail.addEventListener("mousedown", (e) => {
+            if (swallowsClick) e.preventDefault();
+        }, listener);
         rail.addEventListener("click", (e) => {
             if (swallowsClick) {
                 e.preventDefault();

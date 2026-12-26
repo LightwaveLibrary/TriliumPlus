@@ -12,6 +12,10 @@
         transform: translateY(-50%);
         scrollbar-width: none;
 
+        .tn-overlay-control-group {
+            position: relative;
+        }
+
         .tn-overlay-control-group > button {
             width: 36px;
             min-width: 0;
@@ -51,6 +55,21 @@
         border: 0;
         opacity: 0;
         pointer-events: none;
+
+        &.covers-swatch {
+            bottom: 0;
+            left: 0;
+            z-index: 1;
+            width: 100%;
+            height: var(--_overlay-height);
+            cursor: pointer;
+            pointer-events: auto;
+
+            &:hover + button:not(.active) {
+                background-color: var(--_overlay-hover-surface);
+                color: var(--_overlay-hover-ink);
+            }
+        }
     }
 
     &.handwriting-left-handed .handwriting-rail {

@@ -144,6 +144,18 @@ describe("InkRail", () => {
         }
     });
 
+    it("lays the picker over the swatch while a press opens it, as iPadOS opens it for a real tap only", () => {
+        const covers = (color: string, customColor: string | undefined) => {
+            const { swatch, picker } = renderRail(color, customColor);
+            expect(picker.parentElement).toBe(swatch.parentElement);
+            return picker.classList.contains("covers-swatch");
+        };
+        expect(covers(DEFAULT_INK_SETTINGS.pen.color, undefined)).toBe(true);
+        expect(covers("#123456", "#123456")).toBe(true);
+        // A press applies the saved color here, so it has to reach the swatch.
+        expect(covers(DEFAULT_INK_SETTINGS.pen.color, "#123456")).toBe(false);
+    });
+
     it("steps the thickness, puts back the default, and picks a preset or a color", () => {
         const { onChange } = renderRail(DEFAULT_INK_SETTINGS.pen.color, undefined);
         const press = (label: string) => {
@@ -265,6 +277,28 @@ describe("a palm on a rail", () => {
     afterEach(() => {
         act(() => render(null, host));
         vi.restoreAllMocks();
+    });
+
+    it("does not focus the color picker, which would open it on iPadOS", () => {
+        act(() => render(<InkRail tool="pen" color={undefined} size={4} customColor={undefined} palette={[]} hand="right" onChange={vi.fn()} />, host));
+        const picker = host.querySelector<HTMLInputElement>("input[type=color]");
+        if (!picker) throw new Error("The color picker is missing.");
+        const tap = () => {
+            for (const type of [ "pointerdown", "pointerup" ]) {
+                picker.dispatchEvent(new PointerEvent(type, { pointerType: "touch", pointerId: 1, bubbles: true }));
+            }
+            const mouseDown = new MouseEvent("mousedown", { bubbles: true, cancelable: true });
+            picker.dispatchEvent(mouseDown);
+            const click = new MouseEvent("click", { bubbles: true, cancelable: true });
+            picker.dispatchEvent(click);
+            return [ mouseDown.defaultPrevented, click.defaultPrevented ];
+        };
+        let now = 1000;
+        vi.spyOn(performance, "now").mockImplementation(() => now);
+        surface.dispatchEvent(new PointerEvent("pointermove", { pointerType: "pen", pointerId: 9, bubbles: true }));
+        expect(tap()).toEqual([ true, true ]);
+        now += 1000;
+        expect(tap()).toEqual([ false, false ]);
     });
 
     it("presses nothing while a pen is near, and a finger presses again once the pen has gone", () => {

@@ -3,7 +3,7 @@ import "./ColorPicker.css";
 import clsx from "clsx";
 import Color, { ColorInstance } from "color";
 import { ComponentChildren, type RefObject } from "preact";
-import { useCallback, useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 
 import { t } from "../../services/i18n";
 import { handleRightToLeftPlacement } from "../../services/utils";
@@ -109,7 +109,8 @@ export default function ColorPicker({ currentValue, onChange, presets = DEFAULT_
  */
 function onColorPickerKeyDown(e: KeyboardEvent) {
     const cells = [ ...(e.currentTarget as HTMLElement).querySelectorAll<HTMLElement>(".color-cell") ];
-    const index = cells.indexOf(e.target as HTMLElement);
+    // A press on the custom cell focuses the native input inside it.
+    const index = cells.findIndex((cell) => cell.contains(e.target as Node));
     if (index < 0) return;
 
     const forward = handleRightToLeftPlacement("right") === "right" ? "ArrowRight" : "ArrowLeft";
@@ -122,6 +123,8 @@ function onColorPickerKeyDown(e: KeyboardEvent) {
         case "End": target = cells.length - 1; break;
         case "Enter":
         case " ":
+            // The native input opens its picker by itself.
+            if (e.target !== cells[index]) return;
             e.preventDefault();
             cells[index]?.click();
             return;
@@ -160,6 +163,11 @@ function ColorCell(props: ColorCellProps) {
     </div>;
 }
 
+/**
+ * The cell for a color of the user's own. The native input covers it, unseen, so that a press lands
+ * on the input itself: iPadOS opens the picker of an input that a tap focuses and not for a scripted
+ * `click()`, and Safari on a Mac attaches the picker to the input's box, which needs a size.
+ */
 function CustomColorCell(props: ColorCellProps & {
     /** Holds the debouncer of the native input, which `ColorPicker` cancels on another pick. */
     debouncerRef: RefObject<Debouncer<string | null> | null>
@@ -190,15 +198,15 @@ function CustomColorCell(props: ColorCellProps & {
         callbackRef.current = props.onSelect;
     }, [props.onSelect]);
 
-    const onSelect = useCallback(() => {
+    const onInputClick = (e: MouseEvent) => {
+        // The cell would open the picker a second time.
+        e.stopPropagation();
         // A selected cell already holds the color. Reporting it again lets a menu close and
         // unmount the input before its picker opens.
         if (pickedColor !== null && !props.isSelected) {
             callbackRef.current?.(pickedColor);
         }
-
-        colorInput.current?.click();
-    }, [pickedColor, props.isSelected]);
+    };
 
     return <div style={`--foreground: ${getForegroundColor(props.color)};`}
         onClick={(e) => {
@@ -211,7 +219,8 @@ function CustomColorCell(props: ColorCellProps & {
             className={clsx("custom-color-cell", {
                 "custom-color-cell-empty": (pickedColor === null)
             })}
-            onSelect={onSelect}>
+            // Reached with the keyboard: a press lands on the input, which covers the cell.
+            onSelect={() => colorInput.current?.click()}>
 
             <input ref={colorInput}
                 type="color"
@@ -219,8 +228,8 @@ function CustomColorCell(props: ColorCellProps & {
                 tabIndex={-1}
                 disabled={props.isDisabled}
                 value={pickedColor ?? props.color ?? "#40bfbf"}
-                onChange={() => {colorInputDebouncer.current?.updateValue(colorInput.current?.value ?? null);}}
-                style="width: 0; height: 0; opacity: 0" />
+                onClick={onInputClick}
+                onChange={() => {colorInputDebouncer.current?.updateValue(colorInput.current?.value ?? null);}} />
         </ColorCell>
     </div>;
 }
