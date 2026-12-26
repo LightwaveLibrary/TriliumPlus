@@ -75,7 +75,7 @@ jobs:
           compression-level: 0
 
       - name: Sign the Firefox extension
-        if: ${{ env.IS_RC == 'true' }}
+        if: ${{ github.repository == vars.REPO_MAIN && env.IS_RC == 'true' }}
         working-directory: apps/web-clipper
         env:
           WEB_EXT_API_KEY: ${{ secrets.AMO_JWT_ISSUER }}
@@ -91,7 +91,7 @@ jobs:
 
       - name: Release web clipper extension
         uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
-        if: ${{ env.IS_TAG == 'true' }}
+        if: ${{ github.repository == vars.REPO_MAIN && env.IS_TAG == 'true' }}
         with:
           draft: false
           prerelease: ${{ env.IS_RC == 'true' }}
@@ -105,7 +105,7 @@ jobs:
 
   publish:
     needs: build
-    if: ${{ github.event_name == 'workflow_dispatch' || (startsWith(github.ref, 'refs/tags/web-clipper-v') && !contains(github.ref, '-rc')) }}
+    if: ${{ github.repository == vars.REPO_MAIN && (github.event_name == 'workflow_dispatch' || (startsWith(github.ref, 'refs/tags/web-clipper-v') && !contains(github.ref, '-rc'))) }}
     runs-on: ubuntu-latest
     name: Publish to the ${{ matrix.store }}
 

@@ -1,3 +1,14 @@
+# Contributing to TriliumPlus
+
+TriliumPlus is an independent project built on Trilium Notes. For accounts,
+sign-in, the admin pages, the container image or the Virtualmin recipe, open an
+[issue](https://github.com/magazinebrute/trilliumplus/issues) or a pull request
+in this repository. The code is in [`apps/gateway`](./apps/gateway).
+
+For a change to the notes app itself, contribute to
+[Trilium](https://github.com/TriliumNext/Trilium), and TriliumPlus receives it
+with the next Trilium update. The rest of this file is Trilium's own guide.
+
 # Contributing to Trilium Notes
 
 Thank you for wanting to help. Trilium is maintained by a small team, and

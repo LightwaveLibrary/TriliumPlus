@@ -117,6 +117,9 @@ podman run -d -p 8080:8080 -v triliumplus:/data \
 `container/package.json` and its lockfile pin the gateway's runtime dependencies for the image; a test
 fails if they drift from `package.json`.
 
+Before tagging a release, set its version in `package.json`, `container/package.json`,
+`container/package-lock.json` and `virtualmin/triliumplus.json`. A test fails if the four differ.
+
 The `triliumplus` GitHub workflow runs the tests on every change here. Pushing a tag such as `plus-v0.1.0`
 builds the image and publishes it to `ghcr.io/<owner>/<repo>`, and to `docker.io/texasman35/triliumplus`
 when the repository has `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` secrets. Tags start with `plus-` so they

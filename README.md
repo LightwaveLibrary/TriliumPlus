@@ -135,7 +135,7 @@ browser ──> gateway (:8080) ──> Trilium for user 1 (own process and data
                             ──> Trilium for user 2 (own process and database)
 ```
 
-The gateway in [`apps/gateway`](./apps/gateway) handles accounts, sign-in and the admin pages, starts a Trilium for each person who signs in, and passes their traffic to it. Requests from anyone signed out never reach a Trilium. The rest of this repository is Trilium itself, currently version 0.108.0.
+The gateway in [`apps/gateway`](./apps/gateway) handles accounts, sign-in and the admin pages, starts a Trilium for each person who signs in, and passes their traffic to it. Requests from anyone signed out never reach a Trilium. The rest of this repository is Trilium itself, currently version 0.109.0.
 
 ## Development
 
@@ -152,7 +152,7 @@ pnpm gateway:test
 
 Pushing a tag such as `plus-v0.1.0` tests the gateway and publishes the image. See the [gateway README](./apps/gateway/README.md) for how it is built, and Trilium's [developer guide](./docs/Developer%20Guide/Developer%20Guide) for the rest of the code.
 
-Report problems with accounts, sign-in, the admin pages or installation in [this repository's issues](https://github.com/magazinebrute/trilliumplus/issues). If a problem also happens in plain Trilium, report it to [the Trilium project](https://github.com/TriliumNext/Trilium/issues).
+Report problems with accounts, sign-in, the admin pages or installation in [this repository's issues](https://github.com/magazinebrute/trilliumplus/issues). Report security problems privately, as the [security policy](./SECURITY.md) describes. If a problem also happens in plain Trilium, report it to [the Trilium project](https://github.com/TriliumNext/Trilium/issues).
 
 ## Credits
 

@@ -16,6 +16,15 @@ describe("container and Virtualmin packaging", () => {
         }
     });
 
+    it("carries one version in the package, the image and the recipe", () => {
+        const { version } = json("package.json");
+        const lock = json("container/package-lock.json");
+        expect(json("container/package.json").version).toBe(version);
+        expect(lock.version).toBe(version);
+        expect(lock.packages[""].version).toBe(version);
+        expect(json("virtualmin/triliumplus.json").version).toBe(version);
+    });
+
     it("gives the recipe only settings the gateway reads", () => {
         const recipe = json("virtualmin/triliumplus.json");
         const app = recipe.variants[0].components[0];
