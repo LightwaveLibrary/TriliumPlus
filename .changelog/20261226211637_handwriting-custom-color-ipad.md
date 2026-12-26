@@ -3,4 +3,4 @@ type: fix
 area: Handwriting
 ---
 
-Tapping the custom color swatch did nothing on an iPad.
+The custom color swatch did nothing in Safari on a Mac or an iPad.

@@ -63,7 +63,8 @@ interface InkRailProps {
  * swatch applies `customColor`, and opens the color picker when that color is in use or unset.
  *
  * iPadOS opens the picker of an `<input type="color">` for a tap on the input itself, not for a
- * scripted `click()`. The input therefore lies over the swatch, unseen, while a press opens it.
+ * scripted `click()`, and Safari on a Mac attaches the picker to the input's box, which needs a
+ * size. The input therefore lies over the swatch, unseen, while a press opens it.
  */
 export function InkRail({ tool, color, size, customColor, palette, hand, onChange }: InkRailProps) {
     const customInputRef = useRef<HTMLInputElement>(null);

@@ -249,16 +249,45 @@ describe("ColorPicker", () => {
             await act(async () => { vi.advanceTimersByTime(250); });
             onChange.mockClear();
 
-            // The cell's handler re-opens the native picker via `input.click()`. Under happy-dom
-            // that click bubbles back up to the same cell and recurses, so stub it out — the
-            // behaviour under test is the re-emission, not the native dialog.
-            const nativeClick = vi.spyOn(input, "click").mockImplementation(() => {});
+            const nativeClick = vi.spyOn(input, "click");
 
             // Clicking the cell after a colour was picked re-emits it (rather than only
             // re-opening the native picker).
             await act(async () => { customCell(container)?.click(); });
-            expect(onChange).toHaveBeenCalledWith("#aabbcc");
-            expect(nativeClick).toHaveBeenCalled();
+            expect(onChange).toHaveBeenCalledExactlyOnceWith("#aabbcc");
+            expect(nativeClick).toHaveBeenCalledOnce();
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it("takes a press on the native input itself, and picks the last custom colour again", async () => {
+        vi.useFakeTimers();
+        try {
+            const onChange = vi.fn();
+            const container = await renderColorPicker(<ColorPicker currentValue={null} onChange={onChange} />);
+            const input = container.querySelector<HTMLInputElement>("input[type=color]");
+            if (!input) throw new Error("The native input is missing.");
+            // Safari needs an input with a size, which only the stylesheet can give it.
+            expect(input.getAttribute("style")).toBeNull();
+
+            const scripted = vi.spyOn(input, "click").mockImplementation(() => {});
+            const press = () => act(async () => {
+                input.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+            });
+            await press();
+            expect(onChange).not.toHaveBeenCalled();
+
+            await act(async () => {
+                input.value = "#aabbcc";
+                input.dispatchEvent(new Event("input", { bubbles: true }));
+            });
+            await act(async () => { vi.advanceTimersByTime(250); });
+            onChange.mockClear();
+            await press();
+            expect(onChange).toHaveBeenCalledExactlyOnceWith("#aabbcc");
+            // The press opens the picker by itself.
+            expect(scripted).not.toHaveBeenCalled();
         } finally {
             vi.useRealTimers();
         }
@@ -383,6 +412,20 @@ describe("ColorPicker", () => {
             customCell(container)?.focus();
             key("Enter");
             expect(opened).toHaveBeenCalledTimes(1);
+        });
+
+        it("moves on from the native input that a press has focused, and leaves it Enter and Space", async () => {
+            const container = await renderColorPicker(<ColorPicker currentValue={null} onChange={vi.fn()} />);
+            const input = container.querySelector<HTMLInputElement>("input[type=color]");
+            if (!input) throw new Error("The native input is missing.");
+            const opened = vi.spyOn(input, "click").mockImplementation(() => {});
+
+            input.focus();
+            expect(key("Enter").defaultPrevented).toBe(false);
+            expect(key(" ").defaultPrevented).toBe(false);
+            expect(opened).not.toHaveBeenCalled();
+            key("ArrowLeft");
+            expect(document.activeElement).toBe(presetCells(container).at(-1));
         });
     });
 });
