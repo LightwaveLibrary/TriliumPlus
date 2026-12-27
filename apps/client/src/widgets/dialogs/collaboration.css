@@ -1,0 +1,61 @@
+.modal.collaboration-dialog {
+    .collaboration-intro {
+        margin-bottom: 12px;
+    }
+
+    .collaboration-filter {
+        margin-bottom: 12px;
+    }
+
+    .collaboration-people {
+        max-height: 50vh;
+        margin: 0;
+        padding: var(--card-padding-block) var(--card-padding-inline);
+        overflow: auto;
+        list-style: none;
+
+        li {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding-block: 6px;
+        }
+    }
+
+    .collaboration-person {
+        flex: 1;
+        min-width: 0;
+
+        > div {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+    }
+
+    .collaboration-person-detail {
+        color: var(--muted-text-color);
+        font-size: 0.85em;
+    }
+
+    .collaboration-people select {
+        flex-shrink: 0;
+        width: auto;
+        max-width: 50%;
+    }
+
+    .collaboration-link {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-top: 12px;
+
+        input {
+            flex: 1;
+        }
+    }
+
+    .collaboration-end {
+        margin-inline-end: auto;
+    }
+}

@@ -52,6 +52,7 @@ export function modals(): VNode[] {
         <LazyDialog key="move_to" triggerEvents={["moveBranchIdsTo"]} loader={() => import("../widgets/dialogs/move_to.js")} />,
         <LazyDialog key="import" triggerEvents={["showImportDialog"]} loader={() => import("../widgets/dialogs/import/import_dialog.js")} />,
         <LazyDialog key="reminders" triggerEvents={["showReminderDialog"]} loader={() => import("../widgets/dialogs/reminders/reminders_dialog.js")} />,
+        <LazyDialog key="collaboration" triggerEvents={["showCollaborationDialog"]} loader={() => import("../widgets/dialogs/collaboration.js")} />,
         <LazyDialog key="reschedule_reminder" triggerEvents={["showRescheduleReminderDialog"]} loader={() => import("../widgets/dialogs/reminders/reschedule_dialog.js")} />,
         <LazyDialog key="snooze_reminder" triggerEvents={["showSnoozeReminderDialog"]} loader={() => import("../widgets/dialogs/reminders/snooze_dialog.js")} />,
         <LazyDialog key="markdown_import" triggerEvents={["showPasteMarkdownDialog"]} loader={() => import("../widgets/dialogs/markdown_import.js")} />,

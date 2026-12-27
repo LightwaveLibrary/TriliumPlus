@@ -6,6 +6,7 @@ import "../stylesheets/tree.css";
 import "./note_tree.css";
 
 import { isReminderGrantLabel } from "@triliumnext/commons/src/lib/builtin_attributes.js";
+import { COLLABORATION_LABEL } from "@triliumnext/commons/src/lib/collaboration.js";
 import {
     GEO_LOCATION_ATTRIBUTE, MAP_POSITION_ATTRIBUTE
 } from "@triliumnext/commons/src/lib/notes.js";
@@ -1305,6 +1306,9 @@ export default class NoteTreeWidget extends NoteContextAwareWidget {
                 } else {
                     refreshCtx.noteIdsToUpdate.add(attrRow.noteId);
                 }
+            } else if (attrRow.type === "label" && attrRow.name === COLLABORATION_LABEL && attrRow.noteId) {
+                // The label is inheritable, but only the note that owns it shows an indicator.
+                refreshCtx.noteIdsToUpdate.add(attrRow.noteId);
             } else if (attrRow.type === "label" && (attrRow.name === "archived" || attrRow.name === "subtreeHidden") && attrRow.noteId) {
                 const note = froca.getNoteFromCache(attrRow.noteId);
 
@@ -2002,6 +2006,14 @@ function buildEnhanceTitle(reminderStatuses: Map<string, NoteReminderStatus>) {
             const $sharedIndicator = $(`<span class="note-indicator-icon shared-indicator"></span>`);
             $sharedIndicator.attr("title", tooltipText);
             $span.find(".fancytree-title").append($sharedIndicator);
+        }
+
+        const collaborationRole = note.getOwnedLabelValue(COLLABORATION_LABEL);
+        if (collaborationRole) {
+            const $indicator = $(`<span class="note-indicator-icon collaboration-indicator"></span>`);
+            $indicator.attr("title", collaborationRole === "owner"
+                ? t("collaboration.tree-tooltip-owner") : t("collaboration.tree-tooltip-member"));
+            $span.find(".fancytree-title").append($indicator);
         }
 
         // Add a badge with the number of items if it hides children.

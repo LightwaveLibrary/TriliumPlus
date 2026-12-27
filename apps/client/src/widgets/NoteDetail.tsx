@@ -1,5 +1,6 @@
 import "./NoteDetail.css";
 
+import { COLLABORATION_LABEL } from "@triliumnext/commons/src/lib/collaboration.js";
 import clsx from "clsx";
 import { isValidElement, VNode } from "preact";
 import {
@@ -87,7 +88,7 @@ export default function NoteDetail() {
             const label = attrs.find(
                 (attr) =>
                     attr.type === "label" &&
-                    ["readOnly", "autoReadOnlyDisabled", "cssClass", "displayRelations", "hideRelations"].includes(attr.name ?? "") &&
+                    ["readOnly", "autoReadOnlyDisabled", COLLABORATION_LABEL, "cssClass", "displayRelations", "hideRelations"].includes(attr.name ?? "") &&
                     attributes.isAffecting(attr, note)
             );
 

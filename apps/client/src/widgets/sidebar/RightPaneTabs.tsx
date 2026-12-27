@@ -1,7 +1,7 @@
 import { t } from "../../services/i18n";
 import TabStrip, { type TabStripTabDefinition } from "../react/TabStrip";
 
-export type RightPaneTabId = "outline" | "attributes" | "connections" | "chat" | "widgets";
+export type RightPaneTabId = "outline" | "attributes" | "connections" | "comments" | "chat" | "widgets";
 
 export interface RightPaneTabDefinition extends TabStripTabDefinition<RightPaneTabId> {
     /**
@@ -31,6 +31,7 @@ export const RIGHT_PANE_TABS: RightPaneTabDefinition[] = [
     // How the note relates to the others. Empty for now (its widgets are yet to come), so it leans on
     // alwaysShown to appear in the strip at all; any note can be linked to, so staying put fits it anyway.
     { id: "connections", title: t("right_pane.tab_connections"), icon: "bx bx-network-chart", alwaysShown: true },
+    { id: "comments", title: t("right_pane.tab_comments"), icon: "bx bx-comment-detail" },
     { id: "chat", title: t("right_pane.tab_chat"), icon: "bx bx-bot" },
     // Widgets contributed by the user's own scripts, which belong to none of the groups above.
     { id: "widgets", title: t("right_pane.tab_widgets"), icon: "bx bx-extension" }

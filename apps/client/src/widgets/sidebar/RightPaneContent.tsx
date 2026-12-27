@@ -13,7 +13,7 @@ import Button from "../react/Button";
 import { FilterProvider, filterTokens } from "../react/filter";
 import { FilterField } from "../react/FormList";
 import { useLegacyWidget } from "../react/hooks/legacy";
-import { useNoteProperty } from "../react/hooks/note";
+import { useNoteLabel, useNoteProperty } from "../react/hooks/note";
 import { useDocumentState } from "../react/hooks/note_context";
 import { useTriliumOptionBool, useTriliumOptionJson } from "../react/hooks/options";
 import { useActiveNoteContext, useGetContextData } from "../react/hooks/tree";
@@ -26,6 +26,7 @@ import Backlinks from "./Backlinks";
 import BoardColumns from "./BoardColumns";
 import { isServedTocFormat } from "./CachedToCProvider";
 import ChatHighlightsList from "./ChatHighlightsList";
+import CollaborationComments from "./CollaborationComments";
 import HighlightsList from "./HighlightsList";
 import NoteMap from "./NoteMap";
 import NotePaths from "./NotePaths";
@@ -287,6 +288,7 @@ export function useRightPaneTabs(rightPaneVisible: boolean, widgetsByParent: Wid
     const tocDocument = useGetContextData("tocDocument");
     const noteType = useNoteProperty(note, "type");
     const noteMime = useNoteProperty(note, "mime");
+    const [ collaborationRole ] = useNoteLabel(note, "collaboration");
     const [ highlightsList ] = useTriliumOptionJson<string[]>("highlightsList");
     // Published by the LLM chat; drives the chat highlights widget's visibility (only shown once
     // the chat has at least one highlight).
@@ -377,6 +379,11 @@ export function useRightPaneTabs(rightPaneVisible: boolean, widgetsByParent: Wid
             el: <ChatHighlightsList />,
             enabled: noteType === "llmChat" && (chatHighlights?.highlights.length ?? 0) > 0,
             tab: "outline"
+        },
+        {
+            el: <CollaborationComments />,
+            enabled: !!collaborationRole,
+            tab: "comments"
         },
         {
             // Loaded lazily because the chat pulls in the whole LLM + CKEditor graph,

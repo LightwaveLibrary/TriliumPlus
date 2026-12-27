@@ -611,7 +611,8 @@ describe("WebSocket transport", () => {
         lastSocket.onmessage?.(ping);
         expect(listener).toHaveBeenCalledOnce();
         expect(appCtx.triggerEvent.mock.calls).toEqual([
-            [ "reminderStatusChanged", { noteIds: null } ], [ "reminderListChanged", {} ]
+            [ "reminderStatusChanged", { noteIds: null } ], [ "reminderListChanged", {} ],
+            [ "collaborationChanged", {} ]
         ]);
     });
 

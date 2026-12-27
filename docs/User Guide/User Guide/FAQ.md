@@ -36,6 +36,8 @@ Contributions to translations are welcome.
 
 ## Multi-user support
 
+TriliumPlus gives each person of an organization their own Trilium and lets them share notes, see <a class="reference-link" href="Advanced%20Usage/Collaborating%20with%20other%20people.md">Collaborating with other people</a>. Trilium by itself has a single user, for the reasons below.
+
 Common request is to allow multiple users collaborate, share notes etc. So far I'm resisting this because of these reasons:
 
 *   it's a huge feature, or rather a Pandora's box of collaboration features like user management, permissions, conflict resolution, real-time editing of a note by multiple people etc. This would be a huge amount of work. Trilium Notes is project made mostly by one person in free time and that's unlikely to change in the future.

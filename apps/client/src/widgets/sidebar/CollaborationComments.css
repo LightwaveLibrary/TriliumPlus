@@ -1,0 +1,57 @@
+.collaboration-comments {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+
+    .collaboration-comment-list {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .collaboration-comment-header {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        align-items: center;
+        column-gap: 8px;
+
+        .icon-action {
+            grid-area: 1 / 2 / span 2;
+        }
+    }
+
+    .collaboration-comment-author {
+        overflow: hidden;
+        font-weight: 600;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .collaboration-comment-date {
+        grid-column: 1;
+        color: var(--muted-text-color);
+        font-size: 0.85em;
+        white-space: nowrap;
+    }
+
+    .collaboration-comment-text {
+        overflow-wrap: anywhere;
+        user-select: text;
+        white-space: pre-wrap;
+    }
+
+    .collaboration-comments-empty {
+        margin: 0;
+        color: var(--muted-text-color);
+    }
+
+    form {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 8px;
+    }
+}
