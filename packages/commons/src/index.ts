@@ -22,6 +22,7 @@ export * from "./lib/image_mimes.js";
 export * from "./lib/mime_type.js";
 export * from "./lib/office.js";
 export * from "./lib/bulk_actions.js";
+export * from "./lib/collaboration.js";
 export * from "./lib/server_api.js";
 export * from "./lib/shared_constants.js";
 export * from "./lib/shared_types.js";

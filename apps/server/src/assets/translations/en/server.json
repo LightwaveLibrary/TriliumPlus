@@ -780,5 +780,12 @@
     "fault-unsupported": "The recurrence of a reminder of this note is not supported yet",
     "more-due": "More reminders are due",
     "mark-as": "Mark as..."
+  },
+  "collaboration": {
+    "revision-mine": "Before a newer version by another person",
+    "revision-theirs": "Version by another person, replaced by a newer one",
+    "unavailable": "Collaboration can't be reached right now. Try again in a moment.",
+    "not-shareable": "This note can't be opened for collaboration.",
+    "not-shared": "This note isn't shared."
   }
 }

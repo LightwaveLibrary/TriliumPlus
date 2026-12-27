@@ -21,6 +21,7 @@ import openID from '../services/open_id.js';
 import { isElectron } from "../services/utils.js";
 import shareRoutes from "../share/routes.js";
 import clipperRoute from "./api/clipper.js";
+import collaborationRoute from "./api/collaboration.js";
 import databaseRoute from "./api/database.js";
 import downloadTokenRoute, { checkDownloadToken } from "./api/download_token.js";
 import etapiTokensApiRoutes from "./api/etapi_tokens.js";
@@ -150,6 +151,14 @@ function register(app: express.Application) {
         notificationEmailRoute.showEmailOAuthDone);
 
     // The keyring, and the secrets of backend scripts. A confirmation can check the password.
+    asyncApiRoute(GET, "/api/collaboration/notes/:noteId", collaborationRoute.getNote);
+    asyncApiRoute(PUT, "/api/collaboration/notes/:noteId", collaborationRoute.setAccess);
+    asyncApiRoute(DEL, "/api/collaboration/notes/:noteId", collaborationRoute.stop);
+    asyncApiRoute(GET, "/api/collaboration/notes/:noteId/comments", collaborationRoute.getComments);
+    asyncApiRoute(PST, "/api/collaboration/notes/:noteId/comments", collaborationRoute.addComment);
+    asyncApiRoute(DEL, "/api/collaboration/notes/:noteId/comments/:commentId",
+        collaborationRoute.deleteComment);
+
     asyncApiRoute(GET, "/api/keyring/status", keyringRoute.getStatus);
     asyncApiRoute(PST, "/api/keyring/confirmations", keyringRoute.requestConfirmation);
     asyncRoute(PST, "/api/keyring/confirmations/:ticket",

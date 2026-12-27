@@ -1575,6 +1575,8 @@ export type BootstrapDefinition = {
     TRILIUM_SAFE_MODE: boolean;
     /** Whether the server never checks for a newer Trilium, whatever `checkForUpdates` says. */
     updateCheckDisabled?: boolean;
+    /** Whether notes can be shared with other people of the organization, as in TriliumPlus. */
+    isCollaborationAvailable?: boolean;
     componentId?: string;
     /**
      * True for exactly one bootstrap after the owner binds their OAuth account, letting the client show a
