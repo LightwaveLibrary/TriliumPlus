@@ -14,7 +14,8 @@ describe("importProviders", () => {
         const brandClasses = importProviders
             .filter(({ icon }) => icon.startsWith("tn-brand "))
             .map(({ icon }) => icon.slice("tn-brand ".length));
-        expect(brandClasses).toHaveLength(importProviders.length - 1);
+        // Local files and the App Library are not services with a mark.
+        expect(brandClasses).toHaveLength(importProviders.length - 2);
         expect(brandClasses.filter((name) => !icons[name])).toStrictEqual([]);
     });
 });
