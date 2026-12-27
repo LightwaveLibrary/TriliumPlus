@@ -160,6 +160,12 @@ export function accountPage(me: PageUser, sessions: Session[], currentHash: stri
         <div class="card"><h1>${esc(me.user.name)}</h1><p class="muted">${esc(me.user.email)} · <span class="badge ${esc(me.user.role)}">${esc(roleLabel(me.user.role))}</span></p></div>
         ${invited && `<div class="card"><h2>Invitations to collaborate</h2>
             <table><thead><tr><th>Note or folder</th><th>From</th><th>Access</th><th></th></tr></thead><tbody>${invited}</tbody></table></div>`}
+        <div class="card"><h2>Collaboration</h2>
+            <form method="post" action="/plus/account/listing">${csrfField(me.csrf)}
+                <label class="check"><input type="checkbox" name="listed" value="1"${me.user.is_listed ? " checked" : ""}> Show me in the list of people to share notes with</label>
+                <p class="muted">When this is off, nobody can send you new invitations. Notes you already share, and invitations you already have, stay as they are.</p>
+                <div class="actions"><button type="submit">Save</button></div>
+            </form></div>
         ${accountMfaSection(me, mfa)}
         <div class="card"><h2>Change password</h2>
             <form method="post" action="/plus/account/password">${csrfField(me.csrf)}

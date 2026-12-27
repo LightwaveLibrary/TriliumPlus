@@ -2,6 +2,8 @@ import Database, { type Database as DatabaseType } from "better-sqlite3";
 import { randomBytes } from "node:crypto";
 import path from "node:path";
 
+import { upgradeSchema } from "./schema.ts";
+
 /** What an invited person may do with a shared note: only read it, or write to it too. */
 export type AccessRole = "read" | "write";
 
@@ -30,6 +32,8 @@ export interface Person {
 export interface PeopleDirectory {
     /** Everyone who can sign in now. */
     listActive(): Person[];
+    /** Those of them who can be invited to a note: everyone who didn't choose to stay out of the list. */
+    listInvitable(): Person[];
 }
 
 /** One entity of a shared subtree: a note, its content, a branch, an attribute or an attachment. */
@@ -91,6 +95,7 @@ interface CommentRow {
     created_at: number;
 }
 
+/** A new column or table goes only here: `upgradeSchema()` adds it to existing databases. */
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS shares (
     id TEXT PRIMARY KEY,
@@ -164,7 +169,7 @@ export class CollaborationStore {
         this.db = new Database(path.join(dataDir, "collaboration.db"));
         this.db.pragma("journal_mode = WAL");
         this.db.pragma("foreign_keys = ON");
-        this.db.exec(SCHEMA);
+        upgradeSchema(this.db, SCHEMA, dataDir, "collaboration");
     }
 
     close() {
@@ -206,9 +211,9 @@ export class CollaborationStore {
      */
     updateAccess(userId: number, shareId: string, access: Access): { share: ShareView; invited: Member[] } {
         const row = this.requireOwned(userId, shareId);
-        this.checkAccess(userId, access);
-        const audience = this.audience(row);
         const known = new Set((this.db.prepare("SELECT user_id FROM members WHERE share_id = ?").all(shareId) as { user_id: number }[]).map((member) => member.user_id));
+        this.checkAccess(userId, access, known);
+        const audience = this.audience(row);
         this.db.transaction(() => {
             const kept = new Set(access.map(({ id }) => id));
             const active = this.activePeople();
@@ -478,11 +483,13 @@ export class CollaborationStore {
         return people.get(row.owner_id) ?? { id: row.owner_id, name: "", email: "" };
     }
 
-    private checkAccess(userId: number, access: Access) {
+    /** `known` are the people in the share already, who stay in it also when they are no longer listed. */
+    private checkAccess(userId: number, access: Access, known: ReadonlySet<number> = new Set()) {
         const active = this.activePeople();
+        const invitable = new Set(this.people.listInvitable().map((person) => person.id));
         const seen = new Set<number>();
         for (const { id, role } of access) {
-            if (!active.has(id) || id === userId || seen.has(id)) throw new CollaborationError(400, "Pick people from the organization.");
+            if (!active.has(id) || !(invitable.has(id) || known.has(id)) || id === userId || seen.has(id)) throw new CollaborationError(400, "Pick people from the organization.");
             if (role !== "read" && role !== "write") throw new CollaborationError(400, "Pick read or write for each person.");
             seen.add(id);
         }

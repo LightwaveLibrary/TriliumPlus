@@ -1,5 +1,5 @@
 import type {
-    CollaborationAccessRequest, CollaborationInviteResponse, CollaborationObstacle, NoteCollaboration
+    CollaborationAccessRequest, CollaborationInviteResponse, CollaborationObstacle, CollaborationPerson, NoteCollaboration
 } from "@triliumnext/commons";
 import { becca, type BNote, cls, events, getLog, getSql, utils, ws } from "@triliumnext/core";
 import { t } from "i18next";
@@ -85,7 +85,7 @@ export class CollaborationService {
         return {
             share: share ?? null,
             userId,
-            people,
+            people: withMembers(people, share),
             obstacle: share ? null : findObstacle(note, shares)
         };
     }
@@ -199,6 +199,13 @@ export class CollaborationService {
             throw failure;
         }
     }
+}
+
+/** Adds the people of the share who are no longer listed, so that its owner can still change their access. */
+function withMembers(people: CollaborationPerson[], share: HubShare | undefined): CollaborationPerson[] {
+    const listed = new Set(people.map(({ id }) => id));
+    const unlisted = share?.members.filter(({ id }) => !listed.has(id)) ?? [];
+    return [ ...people, ...unlisted.map(({ id, name, email }) => ({ id, name, email })) ];
 }
 
 /** The share that a note belongs to, which the marker on the root of the share tells. */

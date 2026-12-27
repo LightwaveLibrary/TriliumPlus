@@ -84,7 +84,7 @@ export class CollaborationServer {
 
         app.get("/state", (req: Req, res) => {
             const version = store.version(user(req));
-            res.json({ version, userId: user(req), people: people.listActive(), shares: store.listShares(user(req)) });
+            res.json({ version, userId: user(req), people: people.listInvitable(), shares: store.listShares(user(req)) });
         });
 
         app.get("/wait", async (req: Req, res) => {

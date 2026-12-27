@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { createGateway, type Gateway } from "../src/app.ts";
-import type { Change, Comment, ShareView } from "../src/collaboration.ts";
+import type { Change, Comment, Person, ShareView } from "../src/collaboration.ts";
 import { loadConfig } from "../src/config.ts";
 import type { User } from "../src/db.ts";
 import type { MailMessage } from "../src/mailer.ts";
@@ -170,6 +170,41 @@ describe("collaboration", () => {
         gateway.db.deleteUser(cleo.id);
         store.removeUser(cleo.id);
         expect(() => store.changesSince(cleo.id, share.id, 0)).toThrow("No such share");
+    });
+
+    it("keeps people who don't want to be listed out of new invitations", async () => {
+        const store = gateway.collaboration;
+        const { share } = store.createShare(ana.id, "projectX1234", "Project", [ { id: ben.id, role: "read" } ]);
+        const client = await signIn(ben);
+        await client.get("/");
+        const asAna = await connect(ana);
+        const listed = async () => (await asAna<{ people: Person[] }>("GET", "/state")).body.people.map((person) => person.name);
+        const isTicked = async () => (await (await client.get("/plus/account")).text()).includes('name="listed" value="1" checked');
+
+        // Everyone is listed until they choose otherwise.
+        expect(await listed()).toEqual([ "Ana", "Ben", "Cleo" ]);
+        expect(await isTicked()).toBe(true);
+        expect((await client.request("/plus/account/listing", { method: "POST", form: {} })).status).toBe(403);
+        expect((await client.submit("/plus/account", "/plus/account/listing", {})).headers.get("location")).toBe("/plus/account?ok=unlisted");
+        expect(await listed()).toEqual([ "Ana", "Cleo" ]);
+        expect(await isTicked()).toBe(false);
+
+        // The share that Ben is in goes on, and Ana can still change what Ben may do there.
+        store.answerInvitation(ben.id, share.id, true);
+        const changed = await asAna<{ share: ShareView }>("PUT", `/shares/${share.id}`, { members: [ { id: ben.id, role: "write" } ] });
+        expect(changed.body.share.members).toMatchObject([ { name: "Ben", role: "write", accepted: true } ]);
+
+        // Another note is out of reach, also for a request that names Ben's account directly.
+        const invitation = { rootNoteId: "projectY1234", title: "Other", members: [ { id: ben.id, role: "read" } ] };
+        expect((await asAna("POST", "/shares", invitation)).status).toBe(400);
+        expect(store.listInvitations(ben.id)).toEqual([]);
+
+        // Ben can share notes of their own meanwhile.
+        expect(store.createShare(ben.id, "benNote12345", "Mine", [ { id: ana.id, role: "read" } ]).invited).toHaveLength(1);
+
+        await client.submit("/plus/account", "/plus/account/listing", { listed: "1" });
+        expect(await listed()).toEqual([ "Ana", "Ben", "Cleo" ]);
+        expect((await asAna("POST", "/shares", invitation)).status).toBe(200);
     });
 
     it("connects each user's Trilium with a token of its own", async () => {

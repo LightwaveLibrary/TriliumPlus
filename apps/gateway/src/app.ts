@@ -156,8 +156,11 @@ export function createGateway(config: GatewayConfig, deps: GatewayDeps = {}): Ga
     /** The address that each signed-in person opened the site at, for links when PUBLIC_URL is not set. */
     const siteUrls = new Map<number, string>();
     const invitationUrl = (share: ShareView) => `${config.publicUrl ?? siteUrls.get(share.owner.id) ?? ""}/plus/shared/${share.id}`;
+    const activeUsers = () => db.listUsers().filter((user) => user.status === "active");
+    const toPerson = ({ id, name, email }: User) => ({ id, name, email });
     const people = {
-        listActive: () => db.listUsers().filter((user) => user.status === "active").map(({ id, name, email }) => ({ id, name, email }))
+        listActive: () => activeUsers().map(toPerson),
+        listInvitable: () => activeUsers().filter((user) => user.is_listed).map(toPerson)
     };
     const collaboration = new CollaborationStore(config.dataDir, people);
     const collaborationServer = new CollaborationServer({
@@ -699,7 +702,9 @@ export function createGateway(config: GatewayConfig, deps: GatewayDeps = {}): Ga
         others: "Signed out on your other browsers.",
         "2fa": "Two-step sign-in is on.",
         "2fa-removed": "That method was turned off.",
-        browsers: "Every browser will ask for a code next time."
+        browsers: "Every browser will ask for a code next time.",
+        listed: "Others can find you when they share a note.",
+        unlisted: "You're no longer in the list of people to share notes with."
     };
 
     plus.get("/account", requireUser, (req: Req, res) => {
@@ -728,6 +733,14 @@ export function createGateway(config: GatewayConfig, deps: GatewayDeps = {}): Ga
         res.send(accept
             ? views.messagePage("You're in", `"${invitation.title}" now appears in blue at the top level of your notes. A large folder can take a minute to arrive.`, me(req))
             : views.messagePage("Declined", `"${invitation.title}" won't be added to your notes.`, me(req)));
+    });
+
+    plus.post("/account/listing", requireUser, (req: Req, res) => {
+        const user = req.plus!.user!;
+        const isListed = field(req, "listed") === "1";
+        db.setUserListed(user.id, isListed);
+        db.audit(isListed ? "collaboration-listed" : "collaboration-unlisted", user, user, req.ip ?? null);
+        res.redirect(303, `/plus/account?ok=${isListed ? "listed" : "unlisted"}`);
     });
 
     plus.post("/account/password", requireUser, async (req: Req, res) => {

@@ -683,6 +683,16 @@ describe("collaboration", () => {
         expect(await service.getNote(child.noteId)).toMatchObject({
             share: { rootNoteId: folder.noteId, role: "owner" }, userId: ME.id, people: [ ME, OTHER ], obstacle: null
         });
+        // OTHER no longer wants to be listed, which concerns only the notes they aren't in yet.
+        const state = await hub.getState();
+        const getState = vi.spyOn(hub, "getState").mockResolvedValue({
+            ...state,
+            people: [ ME ],
+            shares: state.shares.map((share) => ({ ...share, members: [ { ...OTHER, role: "read" as const, accepted: true } ] }))
+        });
+        expect((await service.getNote(child.noteId)).people).toEqual([ ME, OTHER ]);
+        expect((await service.getNote(outer.noteId)).people).toEqual([ ME ]);
+        getState.mockRestore();
         expect(await service.getNote(outer.noteId)).toMatchObject({ share: null, obstacle: null });
         expect((await service.getNote("root")).obstacle).toBe("system");
         expect((await service.getNote("_hidden")).obstacle).toBe("system");
