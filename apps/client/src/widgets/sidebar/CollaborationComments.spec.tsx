@@ -84,7 +84,9 @@ describe("comments on a shared note", () => {
     it("reads the comments again when somebody writes one", async () => {
         const container = await show(<CollaborationComments />);
         get.mockResolvedValue([]);
-        await act(async () => host.handleEventInChildren("collaborationChanged", {}));
+        await act(async () => {
+            await host.handleEventInChildren("collaborationChanged", {});
+        });
         expect(container.querySelector(".collaboration-comments-empty")).not.toBeNull();
     });
 
