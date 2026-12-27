@@ -123,13 +123,16 @@
         top: var(--illustration-inset-top);
         right: 12px;
         width: 236px;
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
         max-height: calc(100% - var(--illustration-inset-top) - var(--illustration-inset-bottom) - 44px);
         padding: 12px;
         overflow-y: auto;
         overscroll-behavior: contain;
 
-        section + section {
-            margin-top: 16px;
+        section {
+            flex-shrink: 0;
         }
 
         h5 {
