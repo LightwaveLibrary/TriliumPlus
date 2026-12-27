@@ -62,6 +62,14 @@ describe("AboutDialog", () => {
         expect(get).toHaveBeenCalledExactlyOnceWith("app-info");
     });
 
+    it("shows the TriliumPlus version instead of the build when TriliumPlus runs the server", async () => {
+        const { container } = await openAbout({ triliumPlusVersion: "0.3.1" });
+        const text = container.querySelector(".about-dialog-property-sheet")?.textContent;
+        expect(text).toContain("about.triliumplus_version plusVersion=0.3.1 "
+            + "triliumVersion=about.version appVersion=1.2.3 dbVersion=240 syncVersion=37");
+        expect(container.querySelector(".build-info")).toBeNull();
+    });
+
     it("marks a nightly build, and leaves out what the server does not tell", async () => {
         const { container } = await openAbout({
             appVersion: "1.2.3-test-1", buildRevision: "", dataDirectory: undefined

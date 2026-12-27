@@ -241,6 +241,7 @@ export async function initializeCore({
     extraAppInfo?: {
         nodeVersion: string;
         dataDirectory: string;
+        triliumPlusVersion?: string;
     };
     log?: LogService;
     backup: BackupService;

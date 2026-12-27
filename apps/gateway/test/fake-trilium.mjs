@@ -35,7 +35,8 @@ const server = http.createServer((req, res) => {
         localNetwork: process.env.TRILIUM_NOTIFICATIONS_ALLOW_LOCAL_NETWORK_WEBHOOKS ?? null,
         updateCheck: process.env.TRILIUM_UPDATE_CHECK ?? null,
         collaborationUrl: process.env.TRILIUM_COLLABORATION_URL ?? null,
-        collaborationToken: process.env.TRILIUM_COLLABORATION_TOKEN ?? null
+        collaborationToken: process.env.TRILIUM_COLLABORATION_TOKEN ?? null,
+        plusVersion: process.env.TRILIUMPLUS_VERSION ?? null
     }));
 });
 

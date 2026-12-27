@@ -2,6 +2,7 @@
   "about": {
     "version_label": "Version:",
     "version": "{{appVersion}} (database: {{dbVersion}}, sync protocol: {{syncVersion}})",
+    "triliumplus_version": "TriliumPlus {{plusVersion}}, built on Trilium {{triliumVersion}}",
     "build_info": "Build: {{buildDate}}, revision: <buildRevision />",
     "contributors_label": "Contributors:",
     "contributor_roles": {

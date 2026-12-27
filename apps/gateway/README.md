@@ -28,7 +28,8 @@ browser ──> gateway (:8080) ──> Trilium for user 1 (127.0.0.1, random po
   the whole `DATA_DIR` before installing a new image.
 - **Update notices** for new Trilium versions are off, and their switch is hidden in Trilium's notification
   settings, because an update arrives with a new TriliumPlus image. Watch this repository's releases for those.
-- **Version:** the bottom of the admin page shows the TriliumPlus version and the Trilium version it is built on.
+- **Version:** everyone sees the TriliumPlus version and the Trilium version it is built on in **About Trilium
+  Notes**, in Trilium's menu. The bottom of the admin page shows them too.
 - **Starting over** from Trilium's own options doesn't erase anything here: the gateway reopens the existing
   notes the next time that user's Trilium starts.
 - **Collaboration:** a user can share a note or folder with others of the organization, each with read or write

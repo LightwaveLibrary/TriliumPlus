@@ -80,7 +80,7 @@ volumes:
 
 **Backups:** everything is in `/data`: the accounts, each person's notes under `users/`, and the key that encrypts stored secrets. Stop the container, copy the whole folder, and start it again. If you set `SECRET_KEY` yourself, keep a copy of it too.
 
-**Updates:** pull the new image and recreate the container with the same volume and settings. The [releases](https://github.com/magazinebrute/trilliumplus/releases) list each version, and the bottom of the admin page shows the one you have installed.
+**Updates:** pull the new image and recreate the container with the same volume and settings. The [releases](https://github.com/magazinebrute/trilliumplus/releases) list each version, and **About Trilium Notes** in the app's menu shows the one you have installed.
 
 ## Roles
 

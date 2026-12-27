@@ -188,7 +188,8 @@ export function createGateway(config: GatewayConfig, deps: GatewayDeps = {}): Ga
         idleMinutes: config.idleMinutes,
         startTimeoutSeconds: config.instanceStartTimeoutSeconds,
         instanceEnv: config.instanceEnv,
-        userEnv: (userId) => collaborationServer.instanceEnv(userId)
+        userEnv: (userId) => collaborationServer.instanceEnv(userId),
+        version: config.version
     });
     const loginLimiter = new RateLimiter();
     const usage = new UsageTracker(db);

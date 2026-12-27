@@ -13,6 +13,8 @@ export interface InstanceOptions {
     instanceEnv?: Record<string, string>;
     /** Variables of one user's Trilium, asked for each time it starts. */
     userEnv?: (userId: number) => Promise<Record<string, string>>;
+    /** The TriliumPlus version, which every user's Trilium shows in its About dialog. */
+    version?: string;
     log?: (message: string) => void;
 }
 
@@ -155,6 +157,7 @@ export class InstanceManager {
                 TRILIUM_NOTIFICATIONS_ALLOW_LOCAL_NETWORK_WEBHOOKS: "false",
                 // Trilium's own releases are not TriliumPlus updates, and users can't install them.
                 TRILIUM_UPDATE_CHECK: "false",
+                TRILIUMPLUS_VERSION: this.options.version,
                 ...userEnv
             },
             stdio: ["ignore", "pipe", "pipe"]
