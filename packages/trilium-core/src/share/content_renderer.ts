@@ -7,7 +7,7 @@ import {
     isEmbedShownAsLink, isHttpUrl, isImageAttachmentRole, isMarkdownMime, type LinkPreviewPlayer,
     MIME_TYPE_AUTO, type MimeType, normalizeEmbedBox, NOTE_TYPE_IMAGE_ATTACHMENTS,
     readDrawingFrame, readLinkPreviewData, readMediaEmbedBox,
-    isHandwritingNote, renderLinkEmbedBoxHtml,
+    isDrawingNote, renderLinkEmbedBoxHtml,
     renderLinkMentionHtml, resolveBlockReference, resolveContentEmbed, resolveEnabledMimeTypes,
     SHARE_CODE_PREVIEW_THEMES, SHARE_HOSTED_NOTE_TYPES, SHARE_HOSTED_VIEW_TYPES,
     sliceToBlockReference, VIDEO_ASPECT_RATIO_PROPERTY
@@ -598,7 +598,7 @@ export function getContent(note: SNote | BNote, options: ShareRenderOptions = {}
         renderText(result, note, options);
     } else if (note.type === "code" && isMarkdownMime(note.mime)) {
         renderMarkdown(result, note, options);
-    } else if (note.type === "code" && !isHandwritingNote(note.type, note.mime)) {
+    } else if (note.type === "code" && !isDrawingNote(note.type, note.mime)) {
         renderCode(result, note.mime, note, options.hasCodeLineNumbers);
     } else if (note.type === "mermaid") {
         renderMermaid(result, note);

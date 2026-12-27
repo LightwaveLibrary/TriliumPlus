@@ -1,4 +1,4 @@
-import { isHandwritingNote, isImageAttachmentRole, isSvgMime, NOTE_TYPE_IMAGE_ATTACHMENTS, toLinkMapDepth } from "@triliumnext/commons";
+import { getImageAttachmentTitle, isDrawingNote, isImageAttachmentRole, isSvgMime, NOTE_TYPE_IMAGE_ATTACHMENTS, toLinkMapDepth } from "@triliumnext/commons";
 import { getShareLink } from "@triliumnext/share-theme/model/page";
 import ejs from "ejs";
 import { t } from "i18next";
@@ -343,8 +343,9 @@ function viewNote(req: ShareRequest): ShareReply {
 function getImage(req: ShareRequest): ShareReply {
     const image = checkNoteContentAccess(req.params.noteId ?? "", req);
 
-    if (isHandwritingNote(image.type, image.mime)) {
-        return renderImageAttachment(image, NOTE_TYPE_IMAGE_ATTACHMENTS.handwriting);
+    const drawingTitle = isDrawingNote(image.type, image.mime) && getImageAttachmentTitle(image.type, image.mime);
+    if (drawingTitle) {
+        return renderImageAttachment(image, drawingTitle);
     }
     switch (image.type) {
         case "image":

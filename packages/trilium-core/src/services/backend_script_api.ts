@@ -407,7 +407,7 @@ function BackendScriptApi(
         };
 
         // code note type can be inherited, otherwise "text" is the default
-        const inheritsCode = parentNote.type === "code" && !parentNote.isHandwriting();
+        const inheritsCode = parentNote.type === "code" && !parentNote.isDrawing();
         extraOptions.type = inheritsCode ? "code" : "text";
         extraOptions.mime = inheritsCode ? parentNote.mime : "text/html";
 

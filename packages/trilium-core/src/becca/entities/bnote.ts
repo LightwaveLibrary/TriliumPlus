@@ -2,7 +2,7 @@ import type {
     AttachmentRow, AttributeType, CloneResponse, EraseExcessRevisionsOptions, NoteRow, NoteType,
     RevisionRow, RevisionSource, SavedAttachmentRow
 } from "@triliumnext/commons";
-import { dayjs, getNoteIcon, isDerivedAttachmentRole, isHandwritingNote, isMarkdownMime } from "@triliumnext/commons";
+import { dayjs, getNoteIcon, isDerivedAttachmentRole, isDrawingNote, isHandwritingNote, isMarkdownMime } from "@triliumnext/commons";
 
 import cloningService from "../../services/cloning.js";
 import dateUtils from "../../services/utils/date.js";
@@ -327,6 +327,11 @@ class BNote extends AbstractBeccaEntity<BNote> {
 
     isHandwriting() {
         return isHandwritingNote(this.type, this.mime);
+    }
+
+    /** Whether the note is a handwriting note or an illustration note, which are `code` notes. */
+    isDrawing() {
+        return isDrawingNote(this.type, this.mime);
     }
 
     isImage() {

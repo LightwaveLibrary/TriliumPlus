@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 
+import { ILLUSTRATION_MIME, isIllustrationNote } from "./illustration.js";
 import {
     CALENDAR_EVENT_ICON, CANVAS_ATTACHMENT_MIME, GEO_LOCATION_ATTRIBUTE, GEO_SHAPE_ATTRIBUTE,
     getAttachedFileMime, getContentFormat, getContentRendererGroup, getDrawingPictureTitle,
     getImageAttachmentTitle, getMimeIcon, getNoteContentType, getNoteFileExtension, getNoteIcon,
     HANDWRITING_MIME,
-    isAlwaysLightNoteType, isFullWidthNoteType, isHandwritingNote,
+    isAlwaysLightNoteType, isDrawingNote, isFullWidthNoteType, isHandwritingNote,
     MAP_POSITION_ATTRIBUTE, MAP_SHAPE_ATTRIBUTE, MEETING_RECORDING_ICON, MEETING_RECORDING_LABEL,
     MERMAID_ATTACHMENT_MIME, NOTE_TYPE_ICONS, NOTE_TYPE_IMAGE_ATTACHMENTS, parseMindMapNoteLink,
     readDrawingFrame
@@ -426,6 +427,25 @@ describe("handwriting notes", () => {
         expect(getImageAttachmentTitle("code", HANDWRITING_MIME)).toBe("handwriting-export.svg");
         expect(getImageAttachmentTitle("code", "text/plain")).toBeUndefined();
         expect(isFullWidthNoteType("code", HANDWRITING_MIME)).toBe(true);
+    });
+});
+
+describe("illustration notes", () => {
+    it("are code notes of a media type of their own, with an icon, a format, a picture and a file", () => {
+        // The media type is in saved notes and exports, so it is spelled out.
+        expect(ILLUSTRATION_MIME).toBe("application/vnd.triliumplus.illustration+json");
+        expect(isIllustrationNote("code", ILLUSTRATION_MIME)).toBe(true);
+        expect(isIllustrationNote("file", ILLUSTRATION_MIME)).toBe(false);
+        expect(isIllustrationNote("code", HANDWRITING_MIME)).toBe(false);
+        expect([ ILLUSTRATION_MIME, HANDWRITING_MIME, "application/json" ].map((mime) => isDrawingNote("code", mime)))
+            .toStrictEqual([ true, true, false ]);
+
+        expect(getNoteIcon(buildArgs({ type: "code", mime: ILLUSTRATION_MIME }))).toBe("bx bx-palette");
+        expect(getContentFormat("code", ILLUSTRATION_MIME)).toBe("illustration");
+        expect(getNoteContentType("code", ILLUSTRATION_MIME, false)).toBe("illustration");
+        expect(getImageAttachmentTitle("code", ILLUSTRATION_MIME)).toBe("illustration-export.svg");
+        expect(getNoteFileExtension("code", ILLUSTRATION_MIME)).toBe("triliumart");
+        expect(isFullWidthNoteType("code", ILLUSTRATION_MIME)).toBe(true);
     });
 });
 

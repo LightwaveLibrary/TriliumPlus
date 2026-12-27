@@ -443,6 +443,7 @@ export function removeFileExtension(filePath: string, mime?: string) {
         case ".triliummind":
         case ".triliumrelmap":
         case ".triliumink":
+        case ".triliumart":
         case ".triliumchat":
             return filePath.substring(0, filePath.length - extension.length);
         default:

@@ -3,6 +3,7 @@
  */
 
 import { isFontMimeType } from "./font_mimes.js";
+import { ILLUSTRATION_FILE_EXTENSION, ILLUSTRATION_PREVIEW_TITLE, isIllustrationNote } from "./illustration.js";
 import { getExtensionForMime, MIME_TYPES_DICT, type MimeTypeDefinition } from "./mime_type.js";
 import { isOfficeMimeType, XLSX_MIME } from "./office.js";
 import { NoteType } from "./rows.js";
@@ -26,7 +27,8 @@ export const NOTE_TYPE_ICONS = {
     spreadsheet: "bx bx-table",
     llmChat: "bx bx-message-square-dots",
     plugin: "bx bx-extension",
-    handwriting: "bx bx-pencil"
+    handwriting: "bx bx-pencil",
+    illustration: "bx bx-palette"
 };
 
 /**
@@ -42,9 +44,10 @@ export const NOTE_TYPE_IMAGE_ATTACHMENTS = {
     mindMap: "mindmap-export.svg",
     spreadsheet: "spreadsheet-export.png",
     handwriting: "handwriting-export.svg",
+    illustration: ILLUSTRATION_PREVIEW_TITLE,
     /** Only a plugin note whose plugin draws it as a picture has this attachment. */
     plugin: "plugin-export.svg"
-} as const satisfies Partial<Record<NoteType | "handwriting", string>>;
+} as const satisfies Partial<Record<NoteType | "handwriting" | "illustration", string>>;
 
 /**
  * The title of the attachment holding the rendered image of the given note type, or `undefined` if
@@ -61,6 +64,9 @@ export function getImageAttachmentTitle(
     }
     if (isHandwritingNote(type, mime)) {
         return NOTE_TYPE_IMAGE_ATTACHMENTS.handwriting;
+    }
+    if (isIllustrationNote(type, mime)) {
+        return NOTE_TYPE_IMAGE_ATTACHMENTS.illustration;
     }
 
     return (NOTE_TYPE_IMAGE_ATTACHMENTS as Partial<Record<NoteType, string>>)[type];
@@ -283,6 +289,8 @@ export function getNoteIcon({
         return "bx bx-note";
     } else if (isHandwritingNote(type, mime)) {
         return NOTE_TYPE_ICONS.handwriting;
+    } else if (isIllustrationNote(type, mime)) {
+        return NOTE_TYPE_ICONS.illustration;
     } else if (type === "code") {
         return getCodeLanguageIcon(MIME_TYPES_DICT.find(m => m.mime === mime));
     } else if (type === "file") {
@@ -395,12 +403,21 @@ export function isHandwritingNote(type: string | null | undefined, mime: string 
 }
 
 /**
+ * Whether a note of `type` and `mime` is a `code` note that holds a drawing and not code: a
+ * handwriting note or an illustration note.
+ */
+export function isDrawingNote(type: string | null | undefined, mime: string | null | undefined) {
+    return isHandwritingNote(type, mime) || isIllustrationNote(type, mime);
+}
+
+/**
  * The extension, without the dot, of a file holding the stored content of a note of the given type,
  * as a download names it; `undefined` for a code language without one of its own and for a type
  * whose file is named by its MIME type alone, such as a file or an image note.
  */
 export function getNoteFileExtension(type: string | null | undefined, mime: string) {
     if (isHandwritingNote(type, mime)) return "triliumink";
+    if (isIllustrationNote(type, mime)) return ILLUSTRATION_FILE_EXTENSION;
 
     switch (type) {
         case "text": return "html";
@@ -438,13 +455,16 @@ export function getContentFormat(type: string, mime: string) {
     if (isHandwritingNote(type, mime)) {
         return "handwriting";
     }
+    if (isIllustrationNote(type, mime)) {
+        return "illustration";
+    }
     return isMarkdownMime(mime) ? "markdown" : "code";
 }
 
 /**
  * The kind of content a note renders as, which picks its renderer: `iconPack` for an icon pack's
- * manifest, `markdown` for a Markdown code note, `handwriting` for a handwriting note, else what
- * {@link getFileContentType} names.
+ * manifest, `markdown` for a Markdown code note, `handwriting` for a handwriting note,
+ * `illustration` for an illustration note, else what {@link getFileContentType} names.
  *
  * @param hasIconPackLabel whether the note carries `#iconPack`, disabled or not.
  */
@@ -457,6 +477,9 @@ export function getNoteContentType(type: string, mime: string, hasIconPackLabel:
     }
     if (isHandwritingNote(type, mime)) {
         return "handwriting";
+    }
+    if (isIllustrationNote(type, mime)) {
+        return "illustration";
     }
     return getFileContentType(type, mime);
 }

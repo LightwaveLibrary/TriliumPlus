@@ -421,6 +421,11 @@ export interface OptionDefinitions extends KeyboardShortcutsOptions<KeyboardActi
      * `#rrggbb` colors, `[]` for none. Empty for the colors that a note can be given.
      */
     handwritingColors: string;
+    /**
+     * The brushes, the colors and the pencil settings of illustration notes on this device, as JSON.
+     * The client's `parseSettings()` reads it.
+     */
+    illustrationSettings: string;
     /** Whether the notice that explains Vim mode was shown when it was first turned on. */
     textNoteVimModeNoticeShown: boolean;
     /** Whether six more Ctrl keys of Insert mode, such as `Ctrl+V`, follow Vim. */
