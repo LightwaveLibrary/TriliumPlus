@@ -40,7 +40,9 @@ browser ──> gateway (:8080) ──> Trilium for user 1 (127.0.0.1, random po
   notes the next time that user's Trilium starts.
 - **Collaboration:** a user can share a note or folder with others of the organization, each with read or write
   access, and everybody with access can comment. The person invited gets an email with a link to
-  `/plus/shared/<id>`; without an email server, the sharer gets the link to pass on. Each user keeps a copy of
+  `/plus/shared/<id>`; without an email server, the sharer gets the link to pass on. People can untick **Show me
+  in the list of people to share notes with** on their account page (`users.is_listed`), which stops new
+  invitations and leaves existing ones alone. Each user keeps a copy of
   the shared notes in their own database, and their Trilium exchanges changes with the gateway through a server
   on 127.0.0.1 that only running instances have a token for (`src/collaboration_server.ts`). The shared
   state and the comments are in `DATA_DIR/collaboration.db`. Changes made by someone whose Trilium is stopped, or

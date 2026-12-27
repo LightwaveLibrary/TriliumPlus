@@ -18,6 +18,12 @@ Each person receives an email with a link to accept or decline. If no email serv
 
 Everything inside the folder is included, as well as the notes added to it later.
 
+## Staying out of the list of people
+
+Everybody in the organization is listed in the _Collaborate..._ dialog. To not be listed, open _Account and security_ from the main menu, untick _Show me in the list of people to share notes with_ and press _Save_.
+
+From then on, nobody can send that person new invitations. Notes they already share, and invitations they have already received, stay as they are, and they can still invite others. Administrators continue to see every account.
+
 ## Accepting an invitation
 
 After accepting, the note or folder appears in blue at the top level of the person's own notes, with a <span class="tn-icon bx bx-group"></span> icon after its title. This is how shared items are told apart from personal ones. The person can move it elsewhere in their tree or change its color, without any effect on the others.
@@ -46,7 +52,7 @@ Select _Collaborate..._ again to invite more people, to change the access of a p
 
 ## Limitations
 
-*   Only people who already have an account in the organization can be invited.
+*   Only people who already have an account in the organization, and who are listed, can be invited.
 *   <a class="reference-link" href="../Basic%20Concepts%20and%20Features/Notes/Protected%20Notes.md">Protected Notes</a> are not shared, as the others would not be able to decrypt them.
 *   Attributes that run scripts, reminders and the ones for public <a class="reference-link" href="Sharing.md">Sharing</a> stay with the person who set them.
 *   A folder that contains something already used for collaboration cannot be shared as a whole.

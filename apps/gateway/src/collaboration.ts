@@ -32,6 +32,8 @@ export interface Person {
 export interface PeopleDirectory {
     /** Everyone who can sign in now. */
     listActive(): Person[];
+    /** Those of them who can be invited to a note: everyone who didn't choose to stay out of the list. */
+    listInvitable(): Person[];
 }
 
 /** One entity of a shared subtree: a note, its content, a branch, an attribute or an attachment. */
@@ -210,7 +212,7 @@ export class CollaborationStore {
     updateAccess(userId: number, shareId: string, access: Access): { share: ShareView; invited: Member[] } {
         const row = this.requireOwned(userId, shareId);
         const known = new Set((this.db.prepare("SELECT user_id FROM members WHERE share_id = ?").all(shareId) as { user_id: number }[]).map((member) => member.user_id));
-        this.checkAccess(userId, access);
+        this.checkAccess(userId, access, known);
         const audience = this.audience(row);
         this.db.transaction(() => {
             const kept = new Set(access.map(({ id }) => id));
@@ -481,11 +483,13 @@ export class CollaborationStore {
         return people.get(row.owner_id) ?? { id: row.owner_id, name: "", email: "" };
     }
 
-    private checkAccess(userId: number, access: Access) {
+    /** `known` are the people in the share already, who stay in it also when they are no longer listed. */
+    private checkAccess(userId: number, access: Access, known: ReadonlySet<number> = new Set()) {
         const active = this.activePeople();
+        const invitable = new Set(this.people.listInvitable().map((person) => person.id));
         const seen = new Set<number>();
         for (const { id, role } of access) {
-            if (!active.has(id) || id === userId || seen.has(id)) throw new CollaborationError(400, "Pick people from the organization.");
+            if (!active.has(id) || !(invitable.has(id) || known.has(id)) || id === userId || seen.has(id)) throw new CollaborationError(400, "Pick people from the organization.");
             if (role !== "read" && role !== "write") throw new CollaborationError(400, "Pick read or write for each person.");
             seen.add(id);
         }

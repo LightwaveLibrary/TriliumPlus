@@ -19,6 +19,8 @@ export interface User {
     last_login_at: number | null;
     /** Last request or live-update traffic to their notes, saved at most once a minute. */
     last_active_at: number | null;
+    /** 1 when others can find the person to invite them to a note, 0 when they chose not to be listed. */
+    is_listed: 0 | 1;
 }
 
 export interface UserActivity {
@@ -100,7 +102,8 @@ CREATE TABLE IF NOT EXISTS users (
     password_hash TEXT NOT NULL,
     created_at INTEGER NOT NULL,
     last_login_at INTEGER,
-    last_active_at INTEGER
+    last_active_at INTEGER,
+    is_listed INTEGER NOT NULL DEFAULT 1 CHECK (is_listed IN (0, 1))
 );
 CREATE TABLE IF NOT EXISTS sessions (
     id_hash TEXT PRIMARY KEY,
@@ -258,6 +261,10 @@ export class GatewayDb {
 
     setUserName(id: number, name: string) {
         this.db.prepare("UPDATE users SET name = ? WHERE id = ?").run(name.trim(), id);
+    }
+
+    setUserListed(id: number, isListed: boolean) {
+        this.db.prepare("UPDATE users SET is_listed = ? WHERE id = ?").run(isListed ? 1 : 0, id);
     }
 
     setPasswordHash(id: number, hash: string) {
