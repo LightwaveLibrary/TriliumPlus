@@ -6,6 +6,8 @@
 
 An illustration note is a page to draw and paint on, made for picture books and for a tablet with a pencil. It has brushes that behave like paint, layers, shapes that can be reshaped later, and pages at print size with bleed. For writing by hand, use a <a class="reference-link" href="Handwriting.md">Handwriting</a> note, and for diagrams a <a class="reference-link" href="Canvas.md">Canvas</a> note.
 
+A four-minute video paints one page from the first sketch to the printed file. To play it, select _Watch the tutorial_ in the <span class="tn-icon bx bx-dots-vertical-rounded"></span> menu at the top of any illustration note.
+
 ## Creating an illustration note
 
 Right click an existing note in the <a class="reference-link" href="../Basic%20Concepts%20and%20Features/UI%20Elements/Note%20Tree.md">Note Tree</a>, select _Insert child note_ and look for _Illustration_. The drawing is saved in the note as you draw.

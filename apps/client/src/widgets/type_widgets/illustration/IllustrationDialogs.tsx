@@ -16,6 +16,8 @@ import type { StrokeReport } from "./illustration_surface";
 import {
     MAX_STEADINESS, PALM_GUARD_TIMES, type PalmGuard, PRESSURE_CURVES, type PressureFeel
 } from "./input_tuning";
+import tutorialPoster from "./tutorial.jpg?url";
+import tutorialVideo from "./tutorial.mp4?url";
 
 interface ImportDialogProps {
     file: File;
@@ -235,6 +237,23 @@ export function SettingsDialog({ settings, lastStroke, onChange, onClose }: Sett
             />
             <h5>{t("illustration.pencil_check")}</h5>
             <p>{describeStroke(lastStroke)}</p>
+        </Modal>
+    );
+}
+
+/** The video that shows how to make a page from the first line to the printed file. */
+export function TutorialDialog({ onClose }: { onClose(): void }) {
+    return (
+        <Modal
+            className="illustration-dialog illustration-tutorial-dialog"
+            title={t("illustration.tutorial_title")}
+            size="xl"
+            portal
+            show
+            onHidden={onClose}
+        >
+            {/* Without `playsInline`, an iPhone leaves the note for its own player. */}
+            <video src={tutorialVideo} poster={tutorialPoster} controls playsInline preload="metadata" />
         </Modal>
     );
 }
