@@ -3,6 +3,8 @@ import { createHash, randomBytes } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 
+import { upgradeSchema } from "./schema.ts";
+
 export type Role = "owner" | "admin" | "member";
 export type UserStatus = "active" | "disabled";
 
@@ -87,6 +89,7 @@ export interface AuditEntry {
     detail: string | null;
 }
 
+/** A new column or table goes only here: `upgradeSchema()` adds it to existing databases. */
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS users (
     id INTEGER PRIMARY KEY,
@@ -96,13 +99,15 @@ CREATE TABLE IF NOT EXISTS users (
     status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'disabled')),
     password_hash TEXT NOT NULL,
     created_at INTEGER NOT NULL,
-    last_login_at INTEGER
+    last_login_at INTEGER,
+    last_active_at INTEGER
 );
 CREATE TABLE IF NOT EXISTS sessions (
     id_hash TEXT PRIMARY KEY,
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     csrf TEXT NOT NULL,
     stage TEXT NOT NULL DEFAULT 'full',
+    mfa_failures INTEGER NOT NULL DEFAULT 0,
     created_at INTEGER NOT NULL,
     last_seen_at INTEGER NOT NULL,
     expires_at INTEGER NOT NULL,
@@ -201,15 +206,7 @@ export class GatewayDb {
         this.db = new Database(path.join(dataDir, "gateway.db"));
         this.db.pragma("journal_mode = WAL");
         this.db.pragma("foreign_keys = ON");
-        this.db.exec(SCHEMA);
-        this.migrate();
-    }
-
-    private migrate() {
-        const columns = (this.db.prepare("PRAGMA table_info(users)").all() as { name: string }[]).map((c) => c.name);
-        if (!columns.includes("last_active_at")) this.db.exec("ALTER TABLE users ADD COLUMN last_active_at INTEGER");
-        const sessionColumns = (this.db.prepare("PRAGMA table_info(sessions)").all() as { name: string }[]).map((c) => c.name);
-        if (!sessionColumns.includes("mfa_failures")) this.db.exec("ALTER TABLE sessions ADD COLUMN mfa_failures INTEGER NOT NULL DEFAULT 0");
+        upgradeSchema(this.db, SCHEMA, dataDir, "gateway");
     }
 
     close() {

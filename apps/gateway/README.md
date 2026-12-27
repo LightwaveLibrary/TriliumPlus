@@ -26,6 +26,12 @@ browser ──> gateway (:8080) ──> Trilium for user 1 (127.0.0.1, random po
 - **Upgrading Trilium** migrates each user's database when their Trilium next starts, after saving
   `users/<id>/backup/backup-before-migration.*`. An older version then refuses to open that database, so copy
   the whole `DATA_DIR` before installing a new image.
+- **Upgrading the gateway** compares `gateway.db` and `collaboration.db` with the tables this version needs
+  (`src/schema.ts`) and only adds what is missing. Nothing is dropped or rewritten, the changes of each database
+  are one transaction, and a database that changes is first copied to `DATA_DIR/backups/`, which keeps the
+  newest three copies of each. If the copy or the upgrade fails, the gateway doesn't start and the database
+  stays as it was. To add a column or a table, add it to the `SCHEMA` in `src/db.ts` or `src/collaboration.ts`; a
+  new `NOT NULL` column needs a default. Renaming a column or changing its type needs a step of its own.
 - **Update notices** for new Trilium versions are off, and their switch is hidden in Trilium's notification
   settings, because an update arrives with a new TriliumPlus image. Watch this repository's releases for those.
 - **Version:** everyone sees the TriliumPlus version and the Trilium version it is built on in **About Trilium
@@ -78,7 +84,7 @@ The gateway runs its TypeScript directly on Node 22.18 or later (type stripping)
 | --- | --- | --- |
 | `PORT` | `8080` | Port the gateway listens on |
 | `HOST` | `0.0.0.0` | Address the gateway listens on |
-| `DATA_DIR` | `./data` | Holds `gateway.db`, `collaboration.db` and `users/<id>/` |
+| `DATA_DIR` | `./data` | Holds `gateway.db`, `collaboration.db`, `users/<id>/` and `backups/` |
 | `PUBLIC_URL` | from the request | Address used in invite and reset links, e.g. `https://notes.example.org` |
 | `COOKIE_SECURE` | `true` when `PUBLIC_URL` is https | Mark cookies Secure |
 | `TRUST_PROXY` | `loopback, uniquelocal` | Proxies whose `X-Forwarded-For` is trusted (Express syntax) |

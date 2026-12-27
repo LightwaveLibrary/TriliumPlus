@@ -2,6 +2,8 @@ import Database, { type Database as DatabaseType } from "better-sqlite3";
 import { randomBytes } from "node:crypto";
 import path from "node:path";
 
+import { upgradeSchema } from "./schema.ts";
+
 /** What an invited person may do with a shared note: only read it, or write to it too. */
 export type AccessRole = "read" | "write";
 
@@ -91,6 +93,7 @@ interface CommentRow {
     created_at: number;
 }
 
+/** A new column or table goes only here: `upgradeSchema()` adds it to existing databases. */
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS shares (
     id TEXT PRIMARY KEY,
@@ -164,7 +167,7 @@ export class CollaborationStore {
         this.db = new Database(path.join(dataDir, "collaboration.db"));
         this.db.pragma("journal_mode = WAL");
         this.db.pragma("foreign_keys = ON");
-        this.db.exec(SCHEMA);
+        upgradeSchema(this.db, SCHEMA, dataDir, "collaboration");
     }
 
     close() {
@@ -206,9 +209,9 @@ export class CollaborationStore {
      */
     updateAccess(userId: number, shareId: string, access: Access): { share: ShareView; invited: Member[] } {
         const row = this.requireOwned(userId, shareId);
+        const known = new Set((this.db.prepare("SELECT user_id FROM members WHERE share_id = ?").all(shareId) as { user_id: number }[]).map((member) => member.user_id));
         this.checkAccess(userId, access);
         const audience = this.audience(row);
-        const known = new Set((this.db.prepare("SELECT user_id FROM members WHERE share_id = ?").all(shareId) as { user_id: number }[]).map((member) => member.user_id));
         this.db.transaction(() => {
             const kept = new Set(access.map(({ id }) => id));
             const active = this.activePeople();
