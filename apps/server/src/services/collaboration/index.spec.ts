@@ -1,9 +1,11 @@
 import type { CollaborationRole, NoteType } from "@triliumnext/commons";
-import { becca, type BNote, cls, note_service, sql_init, ws } from "@triliumnext/core";
+import { becca, BNote, cls, getLog, note_service, sql_init, ws } from "@triliumnext/core";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { type Change, type HubClient, HubError, type HubShare } from "./hub_client.js";
-import { CollaborationService, isCollaborationAvailable } from "./index.js";
+import {
+    CollaborationService, getCollaboration, isCollaborationAvailable, startCollaboration
+} from "./index.js";
 import { SHARED_COLOR } from "./share_sync.js";
 import { isShareableAttribute } from "./snapshot.js";
 
@@ -67,6 +69,9 @@ class FakeHub {
     async createShare(rootNoteId: string) {
         return { share: this.addShare("s1", rootNoteId, "owner"), isEmailed: true, invitationUrl: "http://x" };
     }
+    updateAccess = vi.fn(async () => ({ share: this.shares[0] }));
+    addComment = vi.fn(async () => []);
+    deleteComment = vi.fn(async () => undefined);
     async deleteShare(id: string) {
         this.shares = this.shares.filter((share) => share.id !== id);
     }
@@ -201,7 +206,7 @@ describe("collaboration", () => {
         expect(sent.map(({ key }) => key).sort()).toEqual([
             `branch:${child.noteId}/${grandchild.noteId}`, `content:${child.noteId}`,
             `content:${grandchild.noteId}`, `note:${grandchild.noteId}`
-        ]);
+        ].sort());
     });
 
     it("keeps private notes, protected notes and personal attributes to their owner", async () => {
@@ -382,8 +387,260 @@ describe("collaboration", () => {
     it("leaves the notes with the owner when the share ends", async () => {
         const { folder, child } = await shareFolder();
         await service.stopSharing(child.noteId);
+        expect(hub.shares).toEqual([]);
         expect(get(child.noteId).getLabelValue("collaboration")).toBeNull();
         expect(get(folder.noteId).getLabelValue("color")).toBeNull();
+    });
+
+    it("keeps a color that the owner chose", async () => {
+        const [ before, after ] = [ create("root", "Red"), create("root", "Green") ];
+        cls.init(() => before.setLabel("color", "red"));
+        await service.setAccess(before.noteId, { members: [] });
+        await service.sync();
+        await service.stopSharing(before.noteId);
+        expect(before.getOwnedLabelValue("color")).toBe("red");
+
+        await service.setAccess(after.noteId, { members: [] });
+        await service.sync();
+        cls.init(() => after.setLabel("color", "green"));
+        await service.stopSharing(after.noteId);
+        expect(after.getOwnedLabelValue("color")).toBe("green");
+    });
+
+    it("lets a person leave", async () => {
+        const { folderId, childId } = await join("write");
+        await service.stopSharing(childId);
+        expect(hub.shares).toEqual([]);
+        expect(becca.getNote(folderId)).toBeNull();
+    });
+
+    it("deletes for the others what the owner deletes", async () => {
+        const { folder, child } = await shareFolder();
+        cls.init(() => child.deleteNote());
+        await service.sync();
+        for (const key of [ `note:${child.noteId}`, `content:${child.noteId}`, `branch:${folder.noteId}/${child.noteId}` ]) {
+            expect(hub.entities.get(key), key).toMatchObject({ deleted: true, data: null });
+        }
+        const { pushes } = hub;
+        await service.sync();
+        expect(hub.pushes).toBe(pushes);
+    });
+
+    it("sends a note that is in two places once, and files as they are", async () => {
+        const folder = create("root", "Project");
+        const [ a, b ] = [ create(folder.noteId, "A"), create(folder.noteId, "B") ];
+        const twice = create(a.noteId, "Twice");
+        const bytes = new Uint8Array([ 0, 255, 128 ]);
+        const attachment = cls.init(() => {
+            twice.cloneTo(b.noteId);
+            twice.saveAttachment({ role: "tocCache", mime: "image/webp", title: "derived", content: "x" });
+            return twice.saveAttachment({ role: "file", mime: "application/octet-stream", title: "a.bin", content: bytes });
+        });
+        // The gateway can ask for a content that was replaced since.
+        vi.spyOn(hub, "getMissingContents").mockImplementation(async (_id, ids) => [ ...ids, "replaced" ]);
+        await service.setAccess(folder.noteId, { members: [] });
+        await service.sync();
+
+        for (const parent of [ a, b ]) {
+            expect(hub.entities.has(`branch:${parent.noteId}/${twice.noteId}`)).toBe(true);
+        }
+        const attachments = [ ...hub.entities.values() ].filter(({ key }) => key.startsWith("attachment:"));
+        expect(attachments.map(({ key }) => key)).toEqual([ `attachment:${attachment.attachmentId}` ]);
+        expect([ ...hub.contents.get(attachments[0].contentId ?? "") ?? [] ]).toEqual([ ...bytes ]);
+        expect(hub.contents.has("replaced")).toBe(false);
+    });
+
+    it("sends nothing of a folder that got protected, or of a note without content", async () => {
+        const { folder, child } = await shareFolder();
+        const { pushes } = hub;
+        get(folder.noteId).isProtected = true;
+        edit(child, "<p>waits</p>");
+        await service.sync();
+        expect(hub.pushes).toBe(pushes);
+        get(folder.noteId).isProtected = false;
+
+        const empty = create(folder.noteId, "Empty");
+        empty.blobId = undefined;
+        await service.sync();
+        expect(hub.entities.has(`note:${empty.noteId}`)).toBe(true);
+        expect(hub.entities.has(`content:${empty.noteId}`)).toBe(false);
+    });
+
+    it("tries again later when the gateway refuses a change", async () => {
+        const logged = vi.spyOn(getLog(), "error").mockImplementation(() => undefined);
+        const { child } = await shareFolder();
+        edit(child, "<p>later</p>");
+        hub.beforePush = () => {
+            hub.beforePush = undefined;
+            throw new HubError(500, "Broken.");
+        };
+        await service.sync();
+        expect(logged.mock.calls.join()).toContain("Broken.");
+        expect(hub.textOf(child.noteId)).toBe("<p>Plan</p>");
+        await service.sync();
+        expect(hub.textOf(child.noteId)).toBe("<p>later</p>");
+    });
+
+    it("updates what is there already in place", async () => {
+        const { folderId, childId } = await join("write");
+        const attribute = (id: string, data: object) => ({
+            key: `attribute:${id}${childId}`,
+            data: { noteId: childId, type: "label", name: "state", value: "open", isInheritable: false, position: 10, ...data }
+        });
+        const file = { ownerId: childId, role: "file", mime: "text/plain", title: "a.txt" };
+        const relation = { type: "relation", name: "about", value: folderId };
+        hub.change(
+            attribute("attr1", {}), attribute("attr2", { name: "old" }), attribute("attr3", relation),
+            { key: `attachment:att${childId}`, data: file, text: "one" }
+        );
+        await service.sync();
+        const label = becca.attributes[`attr1${childId}`];
+        hub.change(
+            { key: `branch:${folderId}/${childId}`, data: { prefix: "New", notePosition: 70 } },
+            attribute("attr1", { value: "<b onclick=\"alert(1)\">done</b>", position: undefined }),
+            attribute("attr2", { name: "new" }), attribute("attr3", { ...relation, position: 20 }),
+            { key: `attachment:att${childId}`, data: { ...file, title: "b.txt", position: 20 }, text: "two" }
+        );
+        await service.sync();
+
+        const child = get(childId);
+        expect(child.getParentBranches()[0]).toMatchObject({ prefix: "New", notePosition: 70 });
+        expect(becca.attributes[`attr1${childId}`]).toBe(label);
+        expect(label).toMatchObject({ value: "<b>done</b>", position: 0 });
+        expect([ child.hasLabel("old"), child.hasLabel("new") ]).toEqual([ false, true ]);
+        expect(child.getRelation("about")).toMatchObject({ value: folderId, position: 20 });
+        const [ attachment ] = child.getAttachments();
+        expect([ attachment.title, String(attachment.getContent()) ]).toEqual([ "b.txt", "two" ]);
+
+        // Only the title changed, so the content stays.
+        hub.change({ key: `attachment:att${childId}`, data: { ...file, title: "c.txt" } });
+        hub.change(attribute("attr3", { ...relation, value: childId }));
+        await service.sync();
+        const [ renamed ] = get(childId).getAttachments();
+        expect([ renamed.title, String(renamed.getContent()) ]).toEqual([ "c.txt", "two" ]);
+        expect(child.getRelationValue("about")).toBe(childId);
+    });
+
+    it("takes notes of every kind with their dates, also in the place of a stand-in", async () => {
+        const { folderId, childId } = await join("write");
+        const [ code, book, standIn ] = [ "code", "book", "stand" ].map((kind) => `${kind}${childId}`);
+        cls.init(() => new BNote({ noteId: standIn } as ConstructorParameters<typeof BNote>[0]));
+        hub.addNote(folderId, code, "a < b && <script>", "code");
+        hub.addNote(folderId, book, "<p onclick=\"alert(1)\">list</p>", "book");
+        hub.addNote(folderId, standIn, "<p>real</p>");
+        const dates = { dateCreated: "2020-01-02 03:04:05.678+0100", utcDateCreated: "2020-01-02 02:04:05.678Z" };
+        const data = { title: "Dated", type: "text", mime: "text/html" };
+        hub.change(
+            { key: `note:dated${childId}`, data: { ...data, ...dates } },
+            { key: `note:wrong${childId}`, data: { ...data, ...dates, utcDateCreated: "yesterday" } },
+            ...[ "dated", "wrong" ].map((kind) => ({ key: `branch:${folderId}/${kind}${childId}`, data: {} }))
+        );
+        await service.sync();
+
+        expect(get(code).getContent()).toBe("a < b && <script>");
+        expect(get(book).getContent()).toBe("<p>list</p>");
+        expect(get(standIn).getContent()).toBe("<p>real</p>");
+        expect(get(`dated${childId}`)).toMatchObject(dates);
+        expect(get(`wrong${childId}`).dateCreated).not.toBe(dates.dateCreated);
+    });
+
+    it("settles a conflict about a title or a deleted note without a revision", async () => {
+        const { childId } = await join("write");
+        cls.init(() => {
+            get(childId).title = "Mine";
+            get(childId).save();
+        });
+        hub.change({ key: `note:${childId}`, data: { title: "Theirs", type: "text", mime: "text/html" }, modified: EARLIER });
+        await service.sync();
+        expect(hub.entities.get(`note:${childId}`)?.data?.title).toBe("Mine");
+        expect(revisionsOf(childId)).toEqual([]);
+
+        cls.init(() => get(childId).deleteNote());
+        hub.change({ key: `content:${childId}`, text: "<p>theirs</p>" });
+        await service.sync();
+        expect(becca.getNote(childId)).toBeNull();
+        expect(hub.entities.get(`content:${childId}`)?.deleted).toBe(true);
+    });
+
+    it("keeps a deleted note that changed in several ways, with the folder around it", async () => {
+        const { folderId, childId } = await join("write");
+        const grandchildId = `grand${childId}`;
+        hub.addNote(childId, grandchildId, "<p>below</p>");
+        await service.sync();
+        edit(get(grandchildId), "<p>needed</p>");
+        cls.init(() => {
+            get(grandchildId).title = "Needed";
+            get(grandchildId).save();
+        });
+        hub.change(...[ childId, grandchildId ].flatMap((id) => [
+            { key: `note:${id}`, deleted: true }, { key: `content:${id}`, deleted: true }
+        ]), { key: `branch:${folderId}/${childId}`, deleted: true }, { key: `branch:${childId}/${grandchildId}`, deleted: true });
+        await service.sync();
+        expect(get(grandchildId)).toMatchObject({ title: "Needed" });
+        expect(get(grandchildId).getParentNotes()[0].noteId).toBe(childId);
+        expect(hub.entities.get(`note:${childId}`)?.deleted).toBe(false);
+    });
+
+    it("gives a reader the changes of others together with what they get back", async () => {
+        const { folderId, childId } = await join("read");
+        hub.addNote(folderId, `${childId}b`, "<p>second</p>");
+        await service.sync();
+        edit(get(childId), "<p>scribble</p>");
+        edit(get(`${childId}b`), "<p>scribble</p>");
+        hub.change({ key: `content:${childId}`, text: "<p>news</p>" });
+        await service.sync();
+        expect(get(childId).getContent()).toBe("<p>news</p>");
+        expect(get(`${childId}b`).getContent()).toBe("<p>second</p>");
+
+        // A note that the reader protected can't be written to.
+        const logged = vi.spyOn(getLog(), "error").mockImplementation(() => undefined);
+        get(childId).isProtected = true;
+        hub.change({ key: `content:${childId}`, text: "<p>more</p>" });
+        await service.sync();
+        expect(logged.mock.calls.join()).toContain("The note is protected.");
+        get(childId).isProtected = false;
+    });
+
+    it("leaves out changes that are not valid", async () => {
+        const logged = vi.spyOn(getLog(), "error").mockImplementation(() => undefined);
+        const mine = create("root", "Private");
+        const { label, attachment } = cls.init(() => {
+            mine.setLabel("own", "1");
+            const attachment = mine.saveAttachment({ role: "file", mime: "text/plain", title: "own", content: "own" });
+            return { label: mine.getOwnedLabels("own")[0], attachment };
+        });
+        const { folderId, childId } = await join("write");
+        const grandchildId = `grand${childId}`;
+        hub.addNote(childId, grandchildId, "");
+        await service.sync();
+        const base = { noteId: childId, type: "label", name: "x", value: "", isInheritable: false, position: 0 };
+        const file = { ownerId: childId, role: "file", mime: "text/plain", title: "a.txt", position: 0 };
+        hub.change(
+            { key: `branch:${grandchildId}/${childId}`, data: { prefix: null, notePosition: 1 } },
+            { key: `branch:root/${mine.noteId}`, deleted: true },
+            { key: `attribute:${label.attributeId}`, data: base },
+            { key: `attribute:lost${childId}`, data: { ...base, type: "relation", value: "nosuchnote" } },
+            { key: `attachment:bad${childId}`, data: { ...file, title: 5 }, text: "x" },
+            { key: `attachment:none${childId}`, data: file },
+            { key: `attachment:${attachment.attachmentId}`, data: file, text: "taken" }
+        );
+        await service.sync();
+        const errors = logged.mock.calls.join("\n");
+        for (const id of [ `${grandchildId}/${childId}`, label.attributeId, `lost${childId}`, `bad${childId}`, attachment.attachmentId ]) {
+            expect(errors).toContain(`${id}'`);
+        }
+        hub.change(
+            { key: `attribute:${label.attributeId}`, deleted: true, data: null },
+            { key: `attachment:${attachment.attachmentId}`, deleted: true }
+        );
+        await service.sync();
+
+        expect(get(childId).getParentNotes().map(({ noteId }) => noteId)).toEqual([ folderId ]);
+        expect(get(childId).getOwnedAttributes()).toEqual([]);
+        expect(get(childId).getAttachments()).toEqual([]);
+        expect(mine.getParentNotes()).toHaveLength(1);
+        expect(mine.getOwnedLabelValue("own")).toBe("1");
+        expect(String(mine.getAttachments()[0].getContent())).toBe("own");
     });
 
     it("lets a change of others reach no private note and run no code", async () => {
@@ -434,6 +691,23 @@ describe("collaboration", () => {
         await expect(service.setAccess(outer.noteId, { members: [] })).rejects.toThrow();
         await expect(service.getComments(outer.noteId)).rejects.toThrow();
         expect(await service.getComments(child.noteId)).toEqual([]);
+        const hidden = create("root", "Hidden");
+        hidden.isProtected = true;
+        expect((await service.getNote(hidden.noteId)).obstacle).toBe("protected");
+        hidden.isProtected = false;
+    });
+
+    it("changes the people of a share, and hands comments to the gateway", async () => {
+        const { child } = await shareFolder();
+        await service.setAccess(child.noteId, { members: [] });
+        expect(hub.updateAccess).toHaveBeenCalledWith("s1", { members: [] });
+        await service.addComment(child.noteId, "Hello");
+        expect(hub.addComment).toHaveBeenCalledWith("s1", child.noteId, "Hello");
+        await service.deleteComment(child.noteId, "c1");
+        expect(hub.deleteComment).toHaveBeenCalledWith("s1", "c1");
+        // Right after the start, before the first sync.
+        const fresh = new CollaborationService(hub as unknown as HubClient);
+        expect(await fresh.getComments(child.noteId)).toEqual([]);
     });
 
     it("syncs by itself after an edit, and tells the clients of news", async () => {
@@ -446,6 +720,36 @@ describe("collaboration", () => {
         other.start();
         await vi.waitFor(() => expect(send).toHaveBeenCalledWith({ type: "collaboration-changed" }));
         await other.stop();
+        send.mockClear();
+        await other.sync();
+        expect(send).not.toHaveBeenCalled();
+    });
+
+    it("starts once behind a gateway, and asks again after it did not answer", async () => {
+        const logged = vi.spyOn(getLog(), "error").mockImplementation(() => undefined);
+        const gateway = vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("no gateway"));
+        vi.stubEnv("TRILIUM_COLLABORATION_URL", "");
+        startCollaboration();
+        expect(() => getCollaboration()).toThrow(HubError);
+
+        vi.useFakeTimers({ toFake: [ "setTimeout", "clearTimeout" ] });
+        try {
+            vi.stubEnv("TRILIUM_COLLABORATION_URL", "http://127.0.0.1:1");
+            vi.stubEnv("TRILIUM_COLLABORATION_TOKEN", "token");
+            startCollaboration();
+            const started = getCollaboration();
+            startCollaboration();
+            expect(getCollaboration()).toBe(started);
+            await vi.advanceTimersByTimeAsync(0);
+            expect(logged.mock.calls.join()).toContain("no gateway");
+            const { length } = gateway.mock.calls;
+            await vi.advanceTimersByTimeAsync(5_000);
+            expect(gateway.mock.calls.length).toBeGreaterThan(length);
+            await started.stop();
+            await vi.advanceTimersByTimeAsync(5_000);
+        } finally {
+            vi.useRealTimers();
+        }
     });
 
     it("sorts attributes into shared and personal ones", () => {

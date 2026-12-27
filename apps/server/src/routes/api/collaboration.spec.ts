@@ -30,6 +30,8 @@ describe("Collaboration API", () => {
         expect(await route.getComments(request({ noteId: "a" }))).toEqual([]);
         expect(await route.addComment(request({ noteId: "a" }, { text: "Hi" }))).toEqual([ "comment" ]);
         expect(service.addComment).toHaveBeenCalledWith("a", "Hi");
+        await route.addComment(request({ noteId: "a" }));
+        expect(service.addComment).toHaveBeenLastCalledWith("a", "");
         await route.deleteComment(request({ noteId: "a", commentId: "c" }));
         expect(service.deleteComment).toHaveBeenCalledWith("a", "c");
     });
@@ -41,6 +43,8 @@ describe("Collaboration API", () => {
         getNote.mockRejectedValueOnce(new HubError(403, "Only the owner can."));
         expect(await route.getNote(request({ noteId: "a" })))
             .toEqual([ 400, { message: "Only the owner can." } ]);
+        getNote.mockRejectedValueOnce(new HubError(404, "It ended."));
+        expect(await route.getNote(request({ noteId: "a" }))).toEqual([ 404, { message: "It ended." } ]);
         expect(logged).not.toHaveBeenCalled();
 
         for (const failure of [ new HubError(401, "Bad token."), new TypeError("fetch failed") ]) {

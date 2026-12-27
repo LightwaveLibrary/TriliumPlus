@@ -107,7 +107,7 @@ export function takeSnapshot(
                     notePosition: branch.notePosition
                 },
                 contentId: null,
-                modified: branch.utcDateModified ?? ""
+                modified: `${branch.utcDateModified}`
             });
             visit(child);
         }
@@ -138,7 +138,7 @@ export function hashEntry(data: Record<string, unknown> | null, contentId: strin
 type Add = (entry: Omit<Entry, "hash">) => void;
 
 function addNote(note: BNote, add: Add) {
-    const modified = note.utcDateModified ?? "";
+    const modified = `${note.utcDateModified}`;
     add({
         key: `note:${note.noteId}`,
         data: {
@@ -174,7 +174,7 @@ function addAttribute(
         key: `attribute:${attributeId}`,
         data: { noteId, type, name, value, isInheritable, position },
         contentId: null,
-        modified: attribute.utcDateModified ?? ""
+        modified: `${attribute.utcDateModified}`
     });
 }
 
@@ -191,7 +191,7 @@ function addAttachments(noteIds: string[], add: Add) {
             key: `attachment:${attachmentId}`,
             data: { ownerId, role, mime, title, position },
             contentId: blobId,
-            modified: row.utcDateModified ?? ""
+            modified: `${row.utcDateModified}`
         });
     }
 }

@@ -27,14 +27,18 @@ export interface ApplyOptions {
  */
 export function applyChanges(changes: Change[], options: ApplyOptions) {
     const { rootNoteId, noteIds, getContent } = options;
-    const each = (kind: string, write: (id: string, change: Change) => void) => {
+    const each = (
+        kind: string,
+        write: (id: string, data: Record<string, unknown>, content: Uint8Array | null) => void
+    ) => {
         for (const change of changes) {
             const [ changeKind, id ] = splitKey(change.key);
             if (`${changeKind}${change.deleted ? "-deleted" : ""}` !== kind) {
                 continue;
             }
             try {
-                write(id, change);
+                const { data, contentId } = change;
+                write(id, data ?? {}, contentId ? getContent(contentId) : null);
             } catch (e) {
                 const [ message ] = utils.safeExtractMessageAndStackFromError(e);
                 getLog().error(`Collaboration: left out '${change.key}': ${message}`);
@@ -42,18 +46,17 @@ export function applyChanges(changes: Change[], options: ApplyOptions) {
         }
     };
 
-    each("note", (noteId, { data }) => writeNote(noteId, data ?? {}, noteIds));
-    each("content", (noteId, { contentId }) => {
-        const content = contentId ? getContent(contentId) : null;
+    each("note", (noteId, data) => writeNote(noteId, data, noteIds));
+    each("content", (noteId, _data, content) => {
         if (noteIds.has(noteId) && content) {
             writeContent(becca.getNoteOrThrow(noteId), content);
         }
     });
     // The new places come first, so that a moved note isn't deleted with its old place.
-    each("branch", (id, { data }) => {
+    each("branch", (id, data) => {
         const [ parentNoteId, noteId ] = id.split("/");
         if (noteId !== rootNoteId && noteIds.has(parentNoteId) && noteIds.has(noteId)) {
-            writeBranch(parentNoteId, noteId, data ?? {});
+            writeBranch(parentNoteId, noteId, data);
         }
     });
     each("branch-deleted", (id) => {
@@ -62,17 +65,14 @@ export function applyChanges(changes: Change[], options: ApplyOptions) {
             becca.getBranchFromChildAndParent(noteId, parentNoteId)?.deleteBranch();
         }
     });
-    each("attribute", (id, { data }) => writeAttribute(id, data ?? {}, noteIds));
+    each("attribute", (id, data) => writeAttribute(id, data, noteIds));
     each("attribute-deleted", (id) => {
         const attribute = becca.attributes[id];
         if (attribute && noteIds.has(attribute.noteId)) {
             attribute.markAsDeleted();
         }
     });
-    each("attachment", (id, { data, contentId }) => {
-        const content = contentId ? getContent(contentId) : null;
-        writeAttachment(id, data ?? {}, content, noteIds);
-    });
+    each("attachment", (id, data, content) => writeAttachment(id, data, content, noteIds));
     each("attachment-deleted", (id) => {
         const attachment = becca.getAttachment(id);
         if (attachment && noteIds.has(attachment.ownerId)) {
