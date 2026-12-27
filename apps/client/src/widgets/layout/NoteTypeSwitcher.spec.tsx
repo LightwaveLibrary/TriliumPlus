@@ -96,7 +96,7 @@ describe("NoteTypeSwitcher", () => {
         expect(intro()).not.toBeNull();
     });
 
-    it("offers Markdown, Canvas and Handwriting as pills, and the code languages, collections, templates and the rest from dropdowns", async () => {
+    it("offers Markdown, Canvas, Handwriting and Illustration as pills, and the code languages, collections, templates and the rest from dropdowns", async () => {
         buildNote({
             id: "_templates",
             title: "Templates",
@@ -112,7 +112,7 @@ describe("NoteTypeSwitcher", () => {
 
         const icons = [ ...host.querySelectorAll(".ext-badge > .bx:first-child, .ext-badge .bx:not(.arrow)") ]
             .map((icon) => [ ...icon.classList ].find((name) => name !== "bx"));
-        expect(icons).toEqual([ "bxl-markdown", "bx-chalkboard", "bx-pencil", "bx-code", "bx-book", "bx-copy-alt", "bx-dots-vertical-rounded" ]);
+        expect(icons).toEqual([ "bxl-markdown", "bx-chalkboard", "bx-pencil", "bx-palette", "bx-code", "bx-book", "bx-copy-alt", "bx-dots-vertical-rounded" ]);
 
         const put = vi.spyOn(server, "put").mockResolvedValue({});
         host.querySelector<HTMLElement>(".ext-badge:has(.bxl-markdown)")?.click();
