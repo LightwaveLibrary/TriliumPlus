@@ -20,6 +20,8 @@ export interface AppInfo {
     buildDate: string;
     buildRevision: string;
     dataDirectory?: string;
+    /** The version of the TriliumPlus gateway that runs this server, if one does. */
+    triliumPlusVersion?: string;
     clipperProtocolVersion: string;
     /** for timezone inference */
     utcDateTime: string;

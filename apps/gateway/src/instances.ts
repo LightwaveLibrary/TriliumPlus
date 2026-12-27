@@ -11,6 +11,8 @@ export interface InstanceOptions {
     startTimeoutSeconds: number;
     /** Extra variables for every user's Trilium, such as `TRILIUM_SECURITY_BACKEND_SCRIPTING_ENABLED`. */
     instanceEnv?: Record<string, string>;
+    /** The TriliumPlus version, which every user's Trilium shows in its About dialog. */
+    version?: string;
     log?: (message: string) => void;
 }
 
@@ -151,7 +153,8 @@ export class InstanceManager {
                 // email channel of one user must not reach a local address.
                 TRILIUM_NOTIFICATIONS_ALLOW_LOCAL_NETWORK_WEBHOOKS: "false",
                 // Trilium's own releases are not TriliumPlus updates, and users can't install them.
-                TRILIUM_UPDATE_CHECK: "false"
+                TRILIUM_UPDATE_CHECK: "false",
+                TRILIUMPLUS_VERSION: this.options.version
             },
             stdio: ["ignore", "pipe", "pipe"]
         });

@@ -1,7 +1,7 @@
 {
     "id": "triliumplus",
     "name": "TriliumPlus",
-    "version": "0.3.0",
+    "version": "0.3.1",
     "description": "Trilium Notes for a whole organization. Each person signs in with their own account and two-step sign-in (email code or authenticator app) and gets a private notes database. The first account is the administrator, who invites the rest and sees usage in the admin panel.",
     "categories": [
         "website",

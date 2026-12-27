@@ -135,6 +135,15 @@ describe("initializeServerCore", () => {
         expect(await args.getDemoArchive()).toBe(demoBuffer);
     });
 
+    it("tells the app the TriliumPlus version that the gateway passes on", async () => {
+        vi.stubEnv("TRILIUMPLUS_VERSION", "0.3.1");
+        try {
+            expect(await initialize()).toMatchObject({ extraAppInfo: { triliumPlusVersion: "0.3.1" } });
+        } finally {
+            vi.unstubAllEnvs();
+        }
+    });
+
     it("opens the database file itself outside integration tests, honouring read-only mode", async () => {
         delete process.env.TRILIUM_INTEGRATION_TEST;
         config.General.readOnly = true;
