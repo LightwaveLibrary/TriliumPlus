@@ -18,12 +18,15 @@ export interface InstanceOptions {
 
 interface Instance {
     userId: number;
-    port: number;
-    child: ChildProcess;
+    /** Unset until a port is chosen. */
+    port?: number;
+    /** Settles once the process exists, or could not be created. */
+    spawned: Promise<ChildProcess>;
     ready: Promise<number>;
     lastActivity: number;
     openSockets: number;
-    stopping: boolean;
+    /** Set once the instance is being stopped, and resolves when its process has exited. */
+    stopped?: Promise<void>;
 }
 
 /** The fields the gateway reads of `GET /api/setup/status`. */
@@ -35,7 +38,7 @@ interface SetupStatus {
 
 export interface InstanceStatus {
     userId: number;
-    port: number;
+    port?: number;
     lastActivity: number;
     openSockets: number;
 }
@@ -122,15 +125,57 @@ export class InstanceManager {
     /** Resolves to the port of the user's running Trilium, starting it first if needed. */
     ensure(userId: number): Promise<number> {
         const existing = this.instances.get(userId);
-        if (existing && !existing.stopping) {
+        if (existing && !existing.stopped) {
             existing.lastActivity = Date.now();
             return existing.ready;
         }
-        return this.start(userId);
+        return this.start(userId, existing?.stopped);
     }
 
-    private async start(userId: number): Promise<number> {
-        const port = await freePort();
+    /**
+     * Records the instance before anything is awaited, so that simultaneous requests share one start.
+     * Two servers must never have the same data folder open, so `previous`, the stop of the user's
+     * earlier instance, is awaited first.
+     */
+    private start(userId: number, previous?: Promise<void>): Promise<number> {
+        const spawned = Promise.resolve(previous).then(() => this.spawnTrilium(instance));
+        const ready = spawned
+            .then((child) => this.whenReady(instance, child))
+            .catch(async (error: unknown) => {
+                await this.stopInstance(instance);
+                throw error;
+            });
+        const instance: Instance = { userId, spawned, ready, lastActivity: Date.now(), openSockets: 0 };
+        this.instances.set(userId, instance);
+        return ready;
+    }
+
+    private async whenReady({ userId, port }: Instance, child: ChildProcess): Promise<number> {
+        if (port === undefined) throw new Error(`Trilium for user ${userId} has no port`);
+        const exited = new Promise<never>((_, reject) => {
+            child.once("exit", (code, signal) => reject(new Error(`Trilium for user ${userId} exited during start (${signal ?? code})`)));
+        });
+        exited.catch(() => undefined);
+        await Promise.race([this.waitUntilReady(port), exited]);
+        return port;
+    }
+
+    /**
+     * Gives the instance a free port that no other instance has. An instance that is still starting
+     * does not listen on its port yet, so the system can offer that port again.
+     */
+    private async assignPort(instance: Instance): Promise<number> {
+        for (;;) {
+            const port = await freePort();
+            if ([...this.instances.values()].some((other) => other.port === port)) continue;
+            instance.port = port;
+            return port;
+        }
+    }
+
+    private async spawnTrilium(instance: Instance): Promise<ChildProcess> {
+        const { userId } = instance;
+        const port = await this.assignPort(instance);
         const dataDir = this.userDataDir(userId);
         mkdirSync(dataDir, { recursive: true });
         const logStream = createWriteStream(path.join(dataDir, "instance-console.log"), { flags: "a" });
@@ -161,31 +206,14 @@ export class InstanceManager {
         child.stdout?.pipe(logStream);
         child.stderr?.pipe(logStream);
 
-        const instance: Instance = {
-            userId, port, child,
-            ready: Promise.resolve(port),
-            lastActivity: Date.now(),
-            openSockets: 0,
-            stopping: false
-        };
-        this.instances.set(userId, instance);
         this.log(`starting Trilium for user ${userId} on port ${port}`);
 
-        const exited = new Promise<never>((_, reject) => {
-            child.once("exit", (code, signal) => {
-                if (this.instances.get(userId) === instance) this.instances.delete(userId);
-                logStream.end();
-                this.log(`Trilium for user ${userId} exited (${signal ?? code})`);
-                reject(new Error(`Trilium for user ${userId} exited during start (${signal ?? code})`));
-            });
+        child.once("exit", (code, signal) => {
+            this.forget(instance);
+            logStream.end();
+            this.log(`Trilium for user ${userId} exited (${signal ?? code})`);
         });
-        exited.catch(() => undefined);
-
-        instance.ready = Promise.race([this.waitUntilReady(port), exited]).then(() => port, async (error: unknown) => {
-            await this.stop(userId);
-            throw error;
-        });
-        return instance.ready;
+        return child;
     }
 
     private async waitUntilReady(port: number): Promise<void> {
@@ -220,27 +248,37 @@ export class InstanceManager {
 
     async stop(userId: number): Promise<void> {
         const instance = this.instances.get(userId);
-        if (!instance) return;
-        instance.stopping = true;
-        const { child } = instance;
-        if (child.exitCode !== null || child.signalCode !== null) {
-            this.instances.delete(userId);
-            return;
-        }
-        await new Promise<void>((resolve) => {
-            const timer = setTimeout(() => child.kill("SIGKILL"), 10_000);
-            child.once("exit", () => {
-                clearTimeout(timer);
-                resolve();
+        if (instance) await this.stopInstance(instance);
+    }
+
+    private stopInstance(instance: Instance): Promise<void> {
+        instance.stopped ??= this.terminate(instance);
+        return instance.stopped;
+    }
+
+    private async terminate(instance: Instance): Promise<void> {
+        const child = await instance.spawned.catch(() => undefined);
+        if (child && child.exitCode === null && child.signalCode === null) {
+            await new Promise<void>((resolve) => {
+                const timer = setTimeout(() => child.kill("SIGKILL"), 10_000);
+                child.once("exit", () => {
+                    clearTimeout(timer);
+                    resolve();
+                });
+                child.kill("SIGTERM");
             });
-            child.kill("SIGTERM");
-        });
-        this.instances.delete(userId);
+        }
+        this.forget(instance);
+    }
+
+    /** Removes the instance, unless a newer one of the same user has taken its place. */
+    private forget(instance: Instance) {
+        if (this.instances.get(instance.userId) === instance) this.instances.delete(instance.userId);
     }
 
     async stopIdle(now = Date.now()) {
         const limit = this.options.idleMinutes * 60_000;
-        const idle = [...this.instances.values()].filter((instance) => !instance.stopping && now - instance.lastActivity >= limit);
+        const idle = [...this.instances.values()].filter((instance) => !instance.stopped && now - instance.lastActivity >= limit);
         for (const instance of idle) {
             this.log(`stopping idle Trilium for user ${instance.userId}`);
             await this.stop(instance.userId);
