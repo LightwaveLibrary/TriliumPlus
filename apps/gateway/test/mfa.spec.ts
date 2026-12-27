@@ -48,7 +48,7 @@ afterEach(async () => {
 const lastCode = () => /code is (\d{6})/.exec(sent.at(-1)?.message.text ?? "")?.[1] ?? "";
 
 /** Creates the owner, who must set up a second factor first, and turns on the authenticator. */
-async function ownerWithAuthenticator(): Promise<{ owner: Client; secret: string; codes: string[] }> {
+async function ownerWithAuthenticator(): Promise<{ owner: Client; secret: string; enrolledCode: string; codes: string[] }> {
     const owner = new Client(base);
     const res = await owner.submit("/plus/setup", "/plus/setup", { ...OWNER, confirm: OWNER.password });
     expect(res.headers.get("location")).toBe("/plus/2fa/setup?next=%2Fplus%2Fadmin");
@@ -57,12 +57,13 @@ async function ownerWithAuthenticator(): Promise<{ owner: Client; secret: string
     expect(secret).toMatch(/^[A-Z2-7]{32}$/);
     expect(page).toContain("<svg");
     expect(page).toContain('action="/plus/2fa/setup/totp?next=%2Fplus%2Fadmin"');
-    const done = await owner.submit("/plus/2fa/setup?next=%2Fplus%2Fadmin", "/plus/2fa/setup/totp?next=%2Fplus%2Fadmin", { code: totpCode(secret) });
+    const enrolledCode = totpCode(secret);
+    const done = await owner.submit("/plus/2fa/setup?next=%2Fplus%2Fadmin", "/plus/2fa/setup/totp?next=%2Fplus%2Fadmin", { code: enrolledCode });
     const html = await done.text();
     const codes = [...html.matchAll(/<span>([a-z0-9]{4}-[a-z0-9]{4}-[a-z0-9]{4})<\/span>/g)].map((m) => m[1]);
     expect(codes).toHaveLength(10);
     expect(html).toContain('href="/plus/admin"');
-    return { owner, secret, codes };
+    return { owner, secret, enrolledCode, codes };
 }
 
 async function signInPassword(email = OWNER.email, password = OWNER.password, client = new Client(base)) {
@@ -88,13 +89,13 @@ describe("two-step sign-in, required for everyone by default", () => {
     });
 
     it("asks for the authenticator code after the password, refuses a reused code, and lets the user in", async () => {
-        const { secret } = await ownerWithAuthenticator();
+        const { secret, enrolledCode } = await ownerWithAuthenticator();
         const { client, res } = await signInPassword();
         expect(res.headers.get("location")).toBe("/plus/2fa");
         expect((await client.get("/api/x", "application/json")).headers.get("location")).toBe("/plus/2fa");
 
-        // The enrollment used the current step, so the same code is refused.
-        const reused = await client.submit("/plus/2fa", "/plus/2fa", { method: "totp", code: totpCode(secret) });
+        // The enrollment used this code, so it is refused even while its step is still accepted.
+        const reused = await client.submit("/plus/2fa", "/plus/2fa", { method: "totp", code: enrolledCode });
         expect(reused.status).toBe(401);
         const ok = await client.submit("/plus/2fa", "/plus/2fa", { method: "totp", code: totpCode(secret, Date.now() + STEP) });
         expect(ok.status).toBe(303);
