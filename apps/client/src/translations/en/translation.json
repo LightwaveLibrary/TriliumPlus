@@ -57,6 +57,11 @@
       "details-button": "View more details...",
       "details-intro": "The application is still running and your notes are unaffected. If this keeps happening, consider reporting it on GitHub by pasting the information below.",
       "details-title": "Technical information"
+    },
+    "dialog-load-failure": {
+      "title": "This window could not be opened",
+      "message": "Trilium may have been updated since you opened this page, or the connection was lost. Reload the page and try again.",
+      "reload-button": "Reload page"
     }
   },
   "add_link": {
