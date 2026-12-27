@@ -62,6 +62,12 @@ describe("getHelpUrlForNote", () => {
         expect(getHelpUrlForNote(note)).toBe("BJCquOdYNvni");
     });
 
+    it("returns the illustration help id for an illustration code note", () => {
+        const note = buildNote({ title: "Fox", type: "code", mime: "application/vnd.triliumplus.illustration+json" });
+        expect(note.isIllustration()).toBe(true);
+        expect(getHelpUrlForNote(note)).toBe("2ESdSsAO1ZJX");
+    });
+
     it("returns the per-note-type help id when one is defined", () => {
         const note = buildNote({ title: "Mermaid", type: "mermaid" });
         expect(getHelpUrlForNote(note)).toBe(byNoteType.mermaid);
