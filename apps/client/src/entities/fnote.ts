@@ -1,4 +1,5 @@
 import type { HighlightedTokenInfo, NoteType } from "@triliumnext/commons";
+import { COLLABORATION_LABEL } from "@triliumnext/commons/src/lib/collaboration.js";
 import { isIllustrationNote } from "@triliumnext/commons/src/lib/illustration.js";
 import { getNoteIcon, isDrawingNote, isHandwritingNote, isMarkdownMime } from "@triliumnext/commons/src/lib/notes.js";
 
@@ -57,8 +58,8 @@ export default class FNote {
     mime!: string;
     // the main use case to keep this is to detect content change which should trigger refresh
     blobId!: string;
-    /** `false` for a note that no editing mode can unlock, such as a page of the in-app help. */
-    isContentWritable!: boolean;
+    /** Whether the server can save the content, as it can't for a page of the in-app help. */
+    private hasWritableContent!: boolean;
 
     attributes: string[];
     targetRelations: string[];
@@ -107,6 +108,23 @@ export default class FNote {
 
         this.blobId = row.blobId;
         this.isContentWritable = row.isContentWritable ?? true;
+    }
+
+    /**
+     * `false` for a note that no editing mode can unlock: one that the server can't save, or one
+     * that somebody shared with the user for reading only.
+     */
+    get isContentWritable() {
+        return this.hasWritableContent && !this.isSharedForReading;
+    }
+
+    set isContentWritable(isWritable: boolean) {
+        this.hasWritableContent = isWritable;
+    }
+
+    /** Whether the note is in a share of another person that lets the user only read and comment. */
+    get isSharedForReading() {
+        return this.getLabelValue(COLLABORATION_LABEL) === "read";
     }
 
     addParent(parentNoteId: string, branchId: string, sort = true) {
@@ -250,7 +268,8 @@ export default class FNote {
     get isMetadataReadOnly() {
         return utils.isLaunchBarConfig(this.noteId)
             || this.noteId.startsWith("_help_")
-            || this.noteId.startsWith("_options");
+            || this.noteId.startsWith("_options")
+            || this.isSharedForReading;
     }
 
     getChildNoteIds() {

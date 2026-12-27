@@ -154,6 +154,8 @@ export async function dispatchMessage(message: WebSocketMessage) {
         appContext.triggerEvent("reminderStatusChanged", { noteIds: msg.noteIds });
     } else if (messageType === "reminder-list-changed") {
         appContext.triggerEvent("reminderListChanged", { revision: msg.revision });
+    } else if (messageType === "collaboration-changed") {
+        appContext.triggerEvent("collaborationChanged", {});
     } else if (messageType === "toast") {
         toastService.showMessage(msg.message, msg.timeout);
     } else if (messageType === "unhandled-error") {
@@ -264,6 +266,7 @@ async function handleWebSocketMessage(event: MessageEvent<string>) {
             // The `reminder-status-changed` messages sent meanwhile are lost.
             appContext.triggerEvent("reminderStatusChanged", { noteIds: null });
             appContext.triggerEvent("reminderListChanged", {});
+            appContext.triggerEvent("collaborationChanged", {});
         }
         wasConnectionAdmitted = true;
     }

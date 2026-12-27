@@ -1,6 +1,8 @@
 # Sharing
 Trilium allows you to share selected notes as **publicly accessible** read-only documents. This feature is particularly useful for publishing content directly from your Trilium notes, making it accessible to others online.
 
+To work on notes together with people of the same organization instead, see <a class="reference-link" href="Collaborating%20with%20other%20people.md">Collaborating with other people</a>.
+
 <figure class="image"><img style="aspect-ratio:1144/660;" src="Sharing_image.png" width="1144" height="660"></figure>
 
 ## Features, interaction and limitations

@@ -309,4 +309,7 @@ export type WebSocketMessage = AllTaskDefinitions | {
     type: "notification-forward";
     deliveryKey: string;
     channelId: string;
+} | {
+    /** Who takes part in a shared note, or the comments of one, can have changed. */
+    type: "collaboration-changed";
 }

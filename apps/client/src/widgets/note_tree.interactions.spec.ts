@@ -335,7 +335,7 @@ describe("the buttons and menus of the tree", () => {
             { id: "p2", title: "P2" },
             {
                 id: "styled", title: "Styled", "#archived": "", "#cssClass": "mine",
-                "#color": "#ff0000", "#shareAlias": "my-alias"
+                "#color": "#ff0000", "#shareAlias": "my-alias", "#collaboration": "write"
             }
         ], notePath: "root/p1", expanded: [ "p1" ] });
         addBranch("p2_clone", "clone", "p2");
@@ -357,6 +357,9 @@ describe("the buttons and menus of the tree", () => {
         expect(styled).not.toContain("multiple-parents");
         expect(span.querySelector(".fancytree-title .shared-indicator")?.getAttribute("title"))
             .toMatch(/share\/my-alias/);
+        expect(span.querySelector(".fancytree-title .collaboration-indicator")
+            ?.getAttribute("title")).toBe("collaboration.tree-tooltip-member");
+        expect(cloneSpan.querySelector(".collaboration-indicator")).toBeNull();
         expect(span.querySelector(".clone-indicator")).toBeNull();
         const plain = nodeOf(widget, "p2").extraClasses.split(" ");
         expect(plain).toEqual(expect.not.arrayContaining([ "shared", "archived", "tinted" ]));
@@ -1105,6 +1108,8 @@ describe("changes of entities", () => {
             .toEqual({ loaded: [], a1Updated: false });
         expect(await reached({ ...label, name: "color", isInheritable: true }))
             .toEqual({ loaded: [ "a1" ], a1Updated: true });
+        expect(await reached({ ...label, name: "collaboration", isInheritable: true }))
+            .toEqual({ loaded: [], a1Updated: true });
         for (const name of [ "archived", "subtreeHidden" ]) {
             expect((await reached({ ...label, name })).loaded, name).toEqual([ "a" ]);
         }

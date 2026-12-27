@@ -61,6 +61,7 @@
 /packages/commons/src/lib/attribute_names.ts
 /packages/commons/src/lib/block_reference.ts
 /packages/commons/src/lib/builtin_attributes.ts
+/packages/commons/src/lib/collaboration.ts
 /packages/commons/src/lib/custom_fonts.ts
 /packages/commons/src/lib/font_mimes.ts
 /packages/commons/src/lib/i18n.ts
@@ -269,6 +270,7 @@
 /src/widgets/layout/ActiveContentBadges.tsx
 /src/widgets/layout/Breadcrumb.css
 /src/widgets/layout/Breadcrumb.tsx
+/src/widgets/layout/CollaborationBadge.tsx
 /src/widgets/layout/FormattingToolbar.css
 /src/widgets/layout/FormattingToolbar.tsx
 /src/widgets/layout/InlineTitle.css
@@ -356,6 +358,7 @@
 /src/widgets/react/RawHtml.tsx
 /src/widgets/react/ResponsiveContainer.tsx
 /src/widgets/react/floating_layers.ts
+/src/widgets/react/hooks/collaboration.ts
 /src/widgets/react/hooks/custom_widgets.ts
 /src/widgets/react/hooks/dom.ts
 /src/widgets/react/hooks/events.ts

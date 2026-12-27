@@ -5,6 +5,8 @@ import http from "node:http";
 import path from "node:path";
 import type { Duplex } from "node:stream";
 
+import { CollaborationStore, type ShareView } from "./collaboration.ts";
+import { CollaborationServer } from "./collaboration_server.ts";
 import type { GatewayConfig } from "./config.ts";
 import { GatewayDb, hashToken, type Role, type Session, type SessionStage, type User } from "./db.ts";
 import { InstanceManager } from "./instances.ts";
@@ -77,6 +79,8 @@ export interface Gateway {
     server: http.Server;
     db: GatewayDb;
     instances: InstanceManager;
+    collaboration: CollaborationStore;
+    collaborationServer: CollaborationServer;
     usage: UsageTracker;
     mailer: Mailer;
     box: SecretBox;
@@ -106,6 +110,11 @@ function safeEqual(a: string, b: string): boolean {
 function safeNext(value: unknown): string {
     const next = typeof value === "string" ? value : "";
     return next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/\\") && !next.startsWith("/plus/logout") ? next : "/";
+}
+
+/** A name or a title as part of the subject of an email. */
+function oneLine(text: string): string {
+    return text.replace(/\s+/g, " ").slice(0, 100);
 }
 
 function field(req: Request, name: string): string {
@@ -144,12 +153,42 @@ export function createGateway(config: GatewayConfig, deps: GatewayDeps = {}): Ga
     const db = new GatewayDb(config.dataDir);
     const box = SecretBox.load(config.dataDir, env.SECRET_KEY);
     const mailer = new Mailer(db, box, env, deps.sendMail ?? sendWithNodemailer);
+    /** The address that each signed-in person opened the site at, for links when PUBLIC_URL is not set. */
+    const siteUrls = new Map<number, string>();
+    const invitationUrl = (share: ShareView) => `${config.publicUrl ?? siteUrls.get(share.owner.id) ?? ""}/plus/shared/${share.id}`;
+    const people = {
+        listActive: () => db.listUsers().filter((user) => user.status === "active").map(({ id, name, email }) => ({ id, name, email }))
+    };
+    const collaboration = new CollaborationStore(config.dataDir, people);
+    const collaborationServer = new CollaborationServer({
+        store: collaboration,
+        people,
+        audit: (action, userId, detail) => {
+            const user = db.getUser(userId) ?? null;
+            db.audit(action, user, user, null, detail);
+        },
+        invitationUrl: (share) => invitationUrl(share),
+        invite: async (share, invited) => {
+            if (!mailer.configured() || !invited.length) return false;
+            const sent = await Promise.allSettled(invited.map((person) => mailer.sendMail({
+                to: person.email,
+                subject: `TriliumPlus: ${oneLine(share.owner.name)} invited you to collaborate on "${oneLine(share.title)}"`,
+                text: `Hi ${person.name},\n\n${share.owner.name} (${share.owner.email}) invited you to collaborate on "${share.title}" in TriliumPlus. `
+                    + `${person.role === "write" ? "You can read it, change it and comment on it." : "You can read it and comment on it."}\n\n`
+                    + `Open this link to accept or decline:\n${invitationUrl(share)}\n\n`
+                    + `Once you accept, it appears in blue at the top level of your notes.\n`
+            })));
+            for (const result of sent) if (result.status === "rejected") console.error("[gateway] could not send a collaboration invitation:", result.reason);
+            return sent.every((result) => result.status === "fulfilled");
+        }
+    });
     const instances = new InstanceManager({
         dataDir: config.dataDir,
         triliumMain: config.triliumMain,
         idleMinutes: config.idleMinutes,
         startTimeoutSeconds: config.instanceStartTimeoutSeconds,
         instanceEnv: config.instanceEnv,
+        userEnv: (userId) => collaborationServer.instanceEnv(userId),
         version: config.version
     });
     const loginLimiter = new RateLimiter();
@@ -667,7 +706,28 @@ export function createGateway(config: GatewayConfig, deps: GatewayDeps = {}): Ga
         const ok = req.query.ok === "recovery"
             ? `You signed in with a recovery code. ${Number(req.query.left) || 0} are left; make new ones below if you're running low.`
             : ACCOUNT_MESSAGES[String(req.query.ok)];
-        res.send(views.accountPage(me(req), db.listSessions(req.plus!.user!.id), req.plus!.session!.id_hash, mfaSummary(req.plus!.user!), { ok }));
+        res.send(views.accountPage(me(req), db.listSessions(req.plus!.user!.id), req.plus!.session!.id_hash, mfaSummary(req.plus!.user!), { ok }, collaboration.listInvitations(req.plus!.user!.id)));
+    });
+
+    // The link of an invitation email. It works only for the person who was invited, once signed in.
+    plus.get("/shared/:id", requireUser, (req: Req, res) => {
+        const invitation = collaboration.getInvitation(req.plus!.user!.id, String(req.params.id));
+        if (!invitation) {
+            return res.status(404).send(views.messagePage("No invitation", `There is no invitation for ${req.plus!.user!.email} here. It may have been withdrawn, or it was sent to another account.`, me(req)));
+        }
+        if (invitation.accepted) return res.send(views.messagePage("Already accepted", `"${invitation.title}" is in your notes.`, me(req)));
+        res.send(views.invitationPage(me(req), invitation));
+    });
+
+    plus.post("/shared/:id", requireUser, (req: Req, res) => {
+        const user = req.plus!.user!, shareId = String(req.params.id);
+        const invitation = collaboration.getInvitation(user.id, shareId);
+        const accept = field(req, "answer") === "accept";
+        if (!invitation || !collaboration.answerInvitation(user.id, shareId, accept)) return res.redirect(303, `/plus/shared/${encodeURIComponent(shareId)}`);
+        db.audit(accept ? "collaboration-accepted" : "collaboration-declined", user, db.getUser(invitation.owner.id) ?? null, req.ip ?? null, `share ${shareId.slice(0, 8)}`);
+        res.send(accept
+            ? views.messagePage("You're in", `"${invitation.title}" now appears in blue at the top level of your notes. A large folder can take a minute to arrive.`, me(req))
+            : views.messagePage("Declined", `"${invitation.title}" won't be added to your notes.`, me(req)));
     });
 
     plus.post("/account/password", requireUser, async (req: Req, res) => {
@@ -904,6 +964,7 @@ export function createGateway(config: GatewayConfig, deps: GatewayDeps = {}): Ga
             renameSync(userDir, kept);
         }
         db.deleteUser(user.id);
+        collaboration.removeUser(user.id);
         db.audit("user-deleted", req.plus!.user!, user, req.ip ?? null, kept ? `notes moved to ${path.relative(config.dataDir, kept)}` : "no notes");
         res.send(adminView(req, { ok: `${user.email} was deleted.${kept ? " Their notes were moved to the server's deleted folder." : ""}` }));
     });
@@ -938,6 +999,7 @@ export function createGateway(config: GatewayConfig, deps: GatewayDeps = {}): Ga
             return res.status(404).send(views.messagePage("Not available", "TriliumPlus signs you in through its own sign-in page, so this Trilium address is turned off."));
         }
         usage.hit(user.id);
+        siteUrls.set(user.id, baseUrl(req));
         instances.ensure(user.id).then(
             (port) => proxyHttp(req, res, port, () => instances.touch(user.id)),
             (error: unknown) => {
@@ -974,7 +1036,7 @@ export function createGateway(config: GatewayConfig, deps: GatewayDeps = {}): Ga
     usage.start();
 
     return {
-        app, server, db, instances, usage, mailer, box, initialAdmin,
+        app, server, db, instances, collaboration, collaborationServer, usage, mailer, box, initialAdmin,
         async close() {
             clearInterval(pruner);
             const closed = new Promise<void>((resolve) => server.close(() => resolve()));
@@ -983,6 +1045,8 @@ export function createGateway(config: GatewayConfig, deps: GatewayDeps = {}): Ga
             await closed;
             await instances.stopAll();
             usage.stop();
+            await collaborationServer.close();
+            collaboration.close();
             db.close();
         }
     };

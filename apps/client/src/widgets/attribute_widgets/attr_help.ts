@@ -75,6 +75,7 @@ export const ATTR_HELP: AttrHelpMap = {
         "template:titleTemplate": t("attribute_detail.template_title_template"),
         template: t("attribute_detail.template"),
         color: t("attribute_detail.color"),
+        collaboration: t("attribute_detail.collaboration"),
         keyboardShortcut: t("attribute_detail.keyboard_shortcut"),
         keepCurrentHoisting: t("attribute_detail.keep_current_hoisting"),
         executeButton: t("attribute_detail.execute_button"),

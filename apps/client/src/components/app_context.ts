@@ -169,6 +169,8 @@ export type CommandMappings = {
      * Opens the reminders of a note: their list, or the form of a new one when it has none. With
      * `reminderId`, an attribute ID or that of `getLonghandId()`, the form of that reminder.
      */
+    /** Opens the people that a note or folder is shared with, or the ones to invite. */
+    showCollaborationDialog: CommandData & { noteId: string };
     showReminderDialog: CommandData & { noteId: string; reminderId?: string };
     /** Opens the dialog for the new dates of a reminder that a Dismiss offers to move. */
     showRescheduleReminderDialog: RescheduleDialogOptions;
@@ -512,6 +514,8 @@ type EventMappings = {
     reminderListChanged: {
         revision?: string;
     };
+    /** Who takes part in a shared note, or the comments of one, can have changed. */
+    collaborationChanged: {};
     entitiesReloaded: {
         loadResults: LoadResults;
     };
