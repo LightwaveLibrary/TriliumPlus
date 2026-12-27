@@ -699,6 +699,7 @@
     "app_theme": "Marks CSS notes which are full Trilium themes and are thus available in Trilium options.",
     "app_theme_base": "Set to \"next\", \"next-light\", or \"next-dark\" to use the corresponding TriliumNext theme (auto, light or dark) as the base for a custom theme, instead of the legacy one.",
     "custom_font": "Marks font files which are offered in the font picker in Trilium options, under the note's own title.",
+    "collaboration": "Marks a note that is shared with people of the organization, with the access you have: owner, write or read. TriliumPlus sets it. To change it, use \"Collaborate...\" in the menu of the note.",
     "css_class": "Value of this label is then added as CSS class to the node representing given note in the tree. This can be useful for advanced theming. Can be used in template notes.",
     "icon_class": "Value of this label is added as a CSS class to the icon on the tree which can help visually distinguish the notes in the tree. Example might be bx bx-home - icons are taken from boxicons. Can be used in template notes.",
     "page_size": "Number of items per page in note listing.",
