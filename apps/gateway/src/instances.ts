@@ -11,6 +11,8 @@ export interface InstanceOptions {
     startTimeoutSeconds: number;
     /** Extra variables for every user's Trilium, such as `TRILIUM_SECURITY_BACKEND_SCRIPTING_ENABLED`. */
     instanceEnv?: Record<string, string>;
+    /** Variables of one user's Trilium, asked for each time it starts. */
+    userEnv?: (userId: number) => Promise<Record<string, string>>;
     log?: (message: string) => void;
 }
 
@@ -131,6 +133,7 @@ export class InstanceManager {
         const port = await freePort();
         const dataDir = this.userDataDir(userId);
         mkdirSync(dataDir, { recursive: true });
+        const userEnv = await this.options.userEnv?.(userId);
         const logStream = createWriteStream(path.join(dataDir, "instance-console.log"), { flags: "a" });
 
         const child = spawn(process.execPath, [this.options.triliumMain], {
@@ -151,7 +154,8 @@ export class InstanceManager {
                 // email channel of one user must not reach a local address.
                 TRILIUM_NOTIFICATIONS_ALLOW_LOCAL_NETWORK_WEBHOOKS: "false",
                 // Trilium's own releases are not TriliumPlus updates, and users can't install them.
-                TRILIUM_UPDATE_CHECK: "false"
+                TRILIUM_UPDATE_CHECK: "false",
+                ...userEnv
             },
             stdio: ["ignore", "pipe", "pipe"]
         });

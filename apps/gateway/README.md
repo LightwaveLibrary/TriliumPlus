@@ -31,6 +31,13 @@ browser ──> gateway (:8080) ──> Trilium for user 1 (127.0.0.1, random po
 - **Version:** the bottom of the admin page shows the TriliumPlus version and the Trilium version it is built on.
 - **Starting over** from Trilium's own options doesn't erase anything here: the gateway reopens the existing
   notes the next time that user's Trilium starts.
+- **Collaboration:** a user can share a note or folder with others of the organization, each with read or write
+  access, and everybody with access can comment. The person invited gets an email with a link to
+  `/plus/shared/<id>`; without an email server, the sharer gets the link to pass on. Each user keeps a copy of
+  the shared notes in their own database, and their Trilium exchanges changes with the gateway through a server
+  on 127.0.0.1 that only running instances have a token for (`src/collaboration_server.ts`). The shared
+  state and the comments are in `DATA_DIR/collaboration.db`. Changes made by someone whose Trilium is stopped, or
+  waiting for them, are exchanged when it next starts.
 - **Deleting a user** moves their folder to `data/deleted/` instead of erasing it.
 
 - **Two-step sign-in:** after the password, people confirm with an authenticator app (TOTP, reusing
@@ -51,7 +58,7 @@ browser ──> gateway (:8080) ──> Trilium for user 1 (127.0.0.1, random po
   CSV download. Activity is counted in memory and saved once a minute.
 
 Gateway pages live under `/plus/`: `setup`, `login`, `2fa`, `2fa/setup`, `account`, `admin`,
-`admin/insights`, `admin/settings`, `admin/log`, and the one-time
+`admin/insights`, `admin/settings`, `admin/log`, `shared/<id>` for an invitation to collaborate, and the one-time
 `invite/<token>` and `reset/<token>` links. Inside Trilium, the main menu has **Account and security** and
 **Organization admin** next to **Log out**.
 
@@ -70,7 +77,7 @@ The gateway runs its TypeScript directly on Node 22.18 or later (type stripping)
 | --- | --- | --- |
 | `PORT` | `8080` | Port the gateway listens on |
 | `HOST` | `0.0.0.0` | Address the gateway listens on |
-| `DATA_DIR` | `./data` | Holds `gateway.db` and `users/<id>/` |
+| `DATA_DIR` | `./data` | Holds `gateway.db`, `collaboration.db` and `users/<id>/` |
 | `PUBLIC_URL` | from the request | Address used in invite and reset links, e.g. `https://notes.example.org` |
 | `COOKIE_SECURE` | `true` when `PUBLIC_URL` is https | Mark cookies Secure |
 | `TRUST_PROXY` | `loopback, uniquelocal` | Proxies whose `X-Forwarded-For` is trusted (Express syntax) |
