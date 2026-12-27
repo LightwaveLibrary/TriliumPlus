@@ -220,7 +220,7 @@ const loadImageService = () => import("../../services/image");
  * copy runs within the click, which the clipboard requires.
  */
 function CopyReferenceToClipboardButton({ note, noteType, isDefaultViewMode }: NoteActionsCustomInnerProps) {
-    const isEnabled = (noteType === "image" || (isPictureNote(note) && !note.isHandwriting()))
+    const isEnabled = (noteType === "image" || (isPictureNote(note) && !note.isDrawing()))
         && note.isContentAvailable() && isDefaultViewMode;
 
     return isEnabled && (

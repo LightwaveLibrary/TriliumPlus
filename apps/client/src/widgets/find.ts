@@ -3,7 +3,7 @@
  * https://github.com/antoniotejada/Trilium-FindWidget
  */
 
-import { isHandwritingNote } from "@triliumnext/commons/src/lib/notes.js";
+import { isDrawingNote } from "@triliumnext/commons/src/lib/notes.js";
 
 import type { EventData, EventNames } from "../components/app_context.js";
 import type NoteContext from "../components/note_context.js";
@@ -295,7 +295,7 @@ export default class FindWidget extends NoteContextAwareWidget {
 
         const isSupportedNoteId = SUPPORTED_NOTE_IDS.includes(this.note?.noteId ?? "");
         const hasTextToFind = SUPPORTED_NOTE_TYPES.includes(this.note?.type ?? "")
-            && !isHandwritingNote(this.note?.type, this.note?.mime);
+            && !isDrawingNote(this.note?.type, this.note?.mime);
         if (!isSourceView && !isSupportedNoteId && !hasTextToFind) {
             return;
         }

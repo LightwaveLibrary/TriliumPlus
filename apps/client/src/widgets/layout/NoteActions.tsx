@@ -272,7 +272,7 @@ export function NoteContextMenu({ note, noteContext, leadingViewActions = [], tr
 
 /** Whether the note edits its source in a code editor, which honours its `#wrapLines` label. */
 function hasCodeEditor(note: FNote) {
-    return (note.type === "code" && !note.isHandwriting())
+    return (note.type === "code" && !note.isDrawing())
         || note.type === "mermaid"
         || (note.type === "plugin" && isPluginNoteTypeDrawn(note.mime))
         || note.noteId === "_backendLog";

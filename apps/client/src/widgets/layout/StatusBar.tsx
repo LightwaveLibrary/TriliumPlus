@@ -103,7 +103,7 @@ export default function StatusBar() {
                             <VimModeBadge note={context.note} ntxId={context.noteContext.ntxId} />
                         )}
                         {vimStatus && <VimStatusLine status={vimStatus} vim={shownVim} />}
-                        {noteType === "code" && !context.note.isHandwriting() && (
+                        {noteType === "code" && !context.note.isDrawing() && (
                             <WithLazyModule load={loadCodeItems}>
                                 {({ default: CodeItems }) => <CodeItems {...context} />}
                             </WithLazyModule>

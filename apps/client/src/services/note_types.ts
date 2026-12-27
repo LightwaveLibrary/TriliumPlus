@@ -1,5 +1,6 @@
 import type { NoteType, NoteTypeId, TemplatesResponse } from "@triliumnext/commons";
 import { buildNoteTypeId, buildTemplateId } from "@triliumnext/commons/src/lib/note_type_ids.js";
+import { ILLUSTRATION_MIME } from "@triliumnext/commons/src/lib/illustration.js";
 import { getCodeLanguageIcon, HANDWRITING_MIME, isMarkdownMime } from "@triliumnext/commons/src/lib/notes.js";
 
 import appContext from "../components/app_context.js";
@@ -47,6 +48,7 @@ export const NOTE_TYPES: NoteTypeMapping[] = [
     // Graphic notes
     { type: "canvas", mime: "application/json", title: t("note_types.canvas"), icon: "bx-chalkboard" },
     { type: "code", mime: HANDWRITING_MIME, title: t("note_types.handwriting"), icon: "bx-pencil", isBeta: true, isNew: true },
+    { type: "code", mime: ILLUSTRATION_MIME, title: t("note_types.illustration"), icon: "bx-palette", isBeta: true, isNew: true },
     { type: "mermaid", mime: "text/mermaid", title: t("note_types.mermaid-diagram"), icon: "bx-selection" },
 
     // Map notes
@@ -75,7 +77,7 @@ export const NOTE_TYPES: NoteTypeMapping[] = [
 ];
 
 /**
- * The {@link NOTE_TYPES} entry of a note of `type` and `mime`. Code, Markdown and Handwriting are all
+ * The {@link NOTE_TYPES} entry of a note of `type` and `mime`. Code, Markdown, Handwriting and Illustration are all
  * `type: "code"`, so the mime picks among them.
  */
 export function findNoteTypeMapping(type: string, mime?: string | null) {
@@ -83,7 +85,7 @@ export function findNoteTypeMapping(type: string, mime?: string | null) {
         return pluginNoteTypeMappings.find((nt) => nt.mime === mime) ?? NOTE_TYPES.find((nt) => nt.type === "plugin");
     }
     if (type !== "code") return NOTE_TYPES.find((nt) => nt.type === type);
-    const entryMime = mime === HANDWRITING_MIME ? HANDWRITING_MIME
+    const entryMime = mime === HANDWRITING_MIME || mime === ILLUSTRATION_MIME ? mime
         : mime && isMarkdownMime(mime) ? MARKDOWN_NOTE_TYPE_MIME
             : "text/plain";
     return NOTE_TYPES.find((nt) => nt.type === "code" && nt.mime === entryMime);
@@ -92,7 +94,7 @@ export function findNoteTypeMapping(type: string, mime?: string | null) {
 /**
  * Whether a {@link NOTE_TYPES} entry names the type `note` already has, so a menu can tick it.
  *
- * Code, Markdown and Handwriting are all `type: "code"`, so comparing types alone marks all of
+ * Code, Markdown, Handwriting and Illustration are all `type: "code"`, so comparing types alone marks all of
  * them for any code note; the note's mime is what tells the entries apart.
  */
 export function isCurrentNoteType(entry: Pick<NoteTypeMapping, "type" | "mime">, note: FNote | null | undefined) {
@@ -100,7 +102,8 @@ export function isCurrentNoteType(entry: Pick<NoteTypeMapping, "type" | "mime">,
     if (entry.type === "plugin") return entry.mime === note.mime;
     if (entry.type !== "code") return true;
     return note.isMarkdown() === (entry.mime === MARKDOWN_NOTE_TYPE_MIME)
-        && note.isHandwriting() === (entry.mime === HANDWRITING_MIME);
+        && note.isHandwriting() === (entry.mime === HANDWRITING_MIME)
+        && note.isIllustration() === (entry.mime === ILLUSTRATION_MIME);
 }
 
 /**
@@ -312,7 +315,7 @@ function buildNoteTypeItems(data: NoteTypeData, command?: TreeCommandNames) {
  */
 const MENU_GROUPS: Pick<NoteTypeMapping, "type" | "mime">[][] = [
     [ { type: "text" }, { type: "code", mime: MARKDOWN_NOTE_TYPE_MIME }, { type: "code", mime: "text/plain" }, { type: "spreadsheet" }, { type: "llmChat" } ],
-    [ { type: "canvas" }, { type: "code", mime: HANDWRITING_MIME }, { type: "mermaid" }, { type: "mindMap" }, { type: "relationMap" } ]
+    [ { type: "canvas" }, { type: "code", mime: HANDWRITING_MIME }, { type: "code", mime: ILLUSTRATION_MIME }, { type: "mermaid" }, { type: "mindMap" }, { type: "relationMap" } ]
 ];
 const MORE_GROUP: Pick<NoteTypeMapping, "type" | "mime">[] = [
     { type: "noteMap" }, { type: "render" }, { type: "search" }, { type: "webView" }

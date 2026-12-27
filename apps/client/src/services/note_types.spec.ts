@@ -506,7 +506,7 @@ describe("new template badges", () => {
     it("groups the note types of the menu by kind, common ones first, and offers each exactly once", async () => {
         withTemplates();
         const restore = withTemplatesRoot([ fakeTemplate("tpl-ai", [ "template", "aiQuickAction" ], "AI quick action") ]);
-        const mimeKeys: Record<string, string> = { "text/x-markdown": "markdown", "application/vnd.triliumnotes.handwriting+json": "handwriting" };
+        const mimeKeys: Record<string, string> = { "text/x-markdown": "markdown", "application/vnd.triliumnotes.handwriting+json": "handwriting", "application/vnd.triliumplus.illustration+json": "illustration" };
         const key = (i: any) => i.kind ?? mimeKeys[i.mime] ?? i.type ?? i.title;
         try {
             llmFlag.mockReturnValue(true);
@@ -515,7 +515,7 @@ describe("new template badges", () => {
             expect(menu.map(key)).toEqual([
                 "text", "markdown", "code", "spreadsheet", "llmChat",
                 "separator",
-                "canvas", "handwriting", "mermaid", "mindMap", "relationMap",
+                "canvas", "handwriting", "illustration", "mermaid", "mindMap", "relationMap",
                 "separator",
                 "note_types.more"
             ]);
@@ -681,9 +681,9 @@ describe("selectableNoteTypes", () => {
 
         // Beside the MIME list the code entries are only its heading, so one heading is left.
         expect(markdownEntry(true)).toHaveLength(0);
-        // Handwriting is a code note too, but no code language, so it stays an entry of its own.
+        // Handwriting and illustrations are code notes too, but no code languages, so each stays an entry.
         expect(selectableNoteTypes(true).filter((nt) => nt.type === "code").map((nt) => nt.mime))
-            .toEqual([ "application/vnd.triliumnotes.handwriting+json", "text/plain" ]);
+            .toEqual([ "application/vnd.triliumnotes.handwriting+json", "application/vnd.triliumplus.illustration+json", "text/plain" ]);
 
         // On its own the menu is the only way to reach Markdown, so it stays.
         expect(markdownEntry(false)).toHaveLength(1);
@@ -798,7 +798,8 @@ describe("getTemplateItems and menu groups", () => {
 
     it("skips a menu group none of whose note types exist", () => {
         const groupTypes = new Set([ "canvas", "mermaid", "mindMap", "relationMap" ]);
-        const removed = NOTE_TYPES.filter((nt) => groupTypes.has(nt.type) || nt.mime === "application/vnd.triliumnotes.handwriting+json");
+        const groupMimes = [ "application/vnd.triliumnotes.handwriting+json", "application/vnd.triliumplus.illustration+json" ];
+        const removed = NOTE_TYPES.filter((nt) => groupTypes.has(nt.type) || groupMimes.includes(nt.mime ?? ""));
         const original = [ ...NOTE_TYPES ];
         NOTE_TYPES.splice(0, NOTE_TYPES.length, ...original.filter((nt) => !removed.includes(nt)));
         try {

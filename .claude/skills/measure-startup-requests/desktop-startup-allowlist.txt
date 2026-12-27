@@ -64,6 +64,7 @@
 /packages/commons/src/lib/custom_fonts.ts
 /packages/commons/src/lib/font_mimes.ts
 /packages/commons/src/lib/i18n.ts
+/packages/commons/src/lib/illustration.ts
 /packages/commons/src/lib/keyboard_shortcut_display.ts
 /packages/commons/src/lib/link_embed.ts
 /packages/commons/src/lib/mime_type.ts

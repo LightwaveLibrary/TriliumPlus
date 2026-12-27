@@ -1,5 +1,6 @@
 import type { HighlightedTokenInfo, NoteType } from "@triliumnext/commons";
-import { getNoteIcon, isHandwritingNote, isMarkdownMime } from "@triliumnext/commons/src/lib/notes.js";
+import { isIllustrationNote } from "@triliumnext/commons/src/lib/illustration.js";
+import { getNoteIcon, isDrawingNote, isHandwritingNote, isMarkdownMime } from "@triliumnext/commons/src/lib/notes.js";
 
 import cssClassManager from "../services/css_class_manager.js";
 import type { Froca } from "../services/froca-interface.js";
@@ -1041,6 +1042,16 @@ export default class FNote {
     /** Whether the note is a handwriting note, which is a `code` note of a media type of its own. */
     isHandwriting() {
         return isHandwritingNote(this.type, this.mime);
+    }
+
+    /** Whether the note is an illustration note, which is a `code` note of a media type of its own. */
+    isIllustration() {
+        return isIllustrationNote(this.type, this.mime);
+    }
+
+    /** Whether the note is a `code` note that holds a drawing: handwriting or an illustration. */
+    isDrawing() {
+        return isDrawingNote(this.type, this.mime);
     }
 
     isIconPack() {
