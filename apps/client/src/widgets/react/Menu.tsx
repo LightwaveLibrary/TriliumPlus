@@ -813,9 +813,9 @@ export function MenuTile({ icon, iconSvg, iconBadge, title, tooltip, keyboardSho
     const id = useUniqueName("menu-row");
     const buttonRef = useRef<HTMLButtonElement | null>(null);
     // The explanation or the shortcut a row would show, with the title only alongside a shortcut,
-    // since the tile shows its title already. A phone has no pointer to hover with and no keyboard,
-    // so it gets neither; an empty title shows none.
-    const mobile = isMobile();
+    // since the tile shows its title already. A touch screen has no pointer to hover with, so it gets
+    // neither, in the desktop layout too; an empty title shows none.
+    const mobile = isMobile() || window.matchMedia("(hover: none)").matches;
     const tooltipText = tooltip ?? (keyboardShortcut ? textOf(title) : "");
     useStaticTooltipWithKeyboardShortcut(buttonRef, mobile ? "" : tooltipText,
         mobile ? undefined : keyboardShortcut, ACTION_TOOLTIP);

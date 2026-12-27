@@ -6,6 +6,9 @@ import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState }
 import type { CommandNames, EventData, EventNames } from "../components/app_context.js";
 import Component from "../components/component.js";
 import { applyAppearance, applyReloadedAppearance } from "../services/appearance.js";
+import { t } from "../services/i18n.js";
+import toast from "../services/toast.js";
+import { reloadFrontendApp } from "../services/utils.js";
 import type BasicWidget from "../widgets/basic_widget.js";
 import NoteList from "../widgets/collections/NoteList.js";
 import FlexContainer from "../widgets/containers/flex_container.js";
@@ -141,6 +144,8 @@ interface LazyDialogProps {
  *
  * Limitation: a second summons arriving while the dialog module is still being fetched replaces
  * the buffered event rather than queueing behind it.
+ *
+ * A failed load shows a message that offers to reload the page, and the next summons tries again.
  */
 export function LazyDialog({ loader, triggerEvents }: LazyDialogProps) {
     const parentComponent = useContext(ParentComponent);
@@ -165,7 +170,16 @@ export function LazyDialog({ loader, triggerEvents }: LazyDialogProps) {
         // state is still undefined then, so it cannot be used to short-circuit the load).
         if (loadStarted.current) return;
         loadStarted.current = true;
-        const module = await loader();
+        let module: Awaited<ReturnType<typeof loader>>;
+        try {
+            module = await loader();
+        } catch (e) {
+            console.error("Failed to load a dialog:", e);
+            loadStarted.current = false;
+            setPendingEvent(undefined);
+            showLoadFailure();
+            return;
+        }
         isLoaded.current = true;
         setDialog(() => module.default);
     }, [ loader ]);
@@ -186,6 +200,23 @@ export function LazyDialog({ loader, triggerEvents }: LazyDialogProps) {
             )}
         </div>
     );
+}
+
+/**
+ * After an update of the server, a page opened before it asks for files that no longer exist, so
+ * only a reload helps.
+ */
+function showLoadFailure() {
+    toast.showPersistent({
+        id: "dialog-load-failure",
+        icon: "bx bx-error-circle",
+        title: t("toast.dialog-load-failure.title"),
+        message: t("toast.dialog-load-failure.message"),
+        buttons: [ {
+            text: t("toast.dialog-load-failure.reload-button"),
+            onClick: () => reloadFrontendApp("a dialog failed to load")
+        } ]
+    });
 }
 
 const loadSearchResult = () => import("../widgets/search_result.js");

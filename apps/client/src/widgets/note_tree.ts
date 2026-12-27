@@ -37,8 +37,12 @@ import toastService from "../services/toast.js";
 import treeService from "../services/tree.js";
 import utils from "../services/utils.js";
 import ws from "../services/ws.js";
+import { createHoldContextMenu } from "./hold_context_menu.js";
 import NoteContextAwareWidget from "./note_context_aware_widget.js";
 import { disposeReactWidget, renderReactWidgetAtElement } from "./react/react_utils.jsx";
+
+/** Shorter than the hold that starts a system drag of a draggable note on iPadOS. */
+const TOUCH_HOLD_MS = 400;
 
 const TPL = /*html*/`
 <div class="tree-wrapper">
@@ -664,16 +668,7 @@ export default class NoteTreeWidget extends NoteContextAwareWidget {
                 clearTimeout(showTimeout);
             });
         } else {
-            this.$tree.on("contextmenu", ".fancytree-node", (e) => {
-                if (!utils.isCtrlKey(e)) {
-                    this.showContextMenu(e);
-                } else {
-                    const node = $.ui.fancytree.getNode(e as unknown as Event);
-                    const notePath = treeService.getNotePath(node);
-                    appContext.triggerCommand("openInPopup", { noteIdOrPath: notePath });
-                }
-                return false; // blocks default browser right click menu
-            });
+            this.setupDesktopContextMenu();
 
             this.getHotKeys().then((hotKeys) => {
                 for (const key in hotKeys) {
@@ -695,6 +690,37 @@ export default class NoteTreeWidget extends NoteContextAwareWidget {
             this.focusesOnBuild = false;
             void this.focusTreeEvent();
         }
+    }
+
+    /**
+     * Opens the menu on a right-click, and when a finger holds a note: an iPad gets the desktop
+     * layout, and iPadOS raises no `contextmenu` event for a touch.
+     */
+    setupDesktopContextMenu() {
+        const hold = createHoldContextMenu((nativeEvent) => {
+            const e = $.Event(nativeEvent as unknown as string) as JQuery.ContextMenuEvent;
+            if (!utils.isCtrlKey(e)) {
+                this.showContextMenu(e);
+            } else {
+                const node = $.ui.fancytree.getNode(e as unknown as Event);
+                const notePath = treeService.getNotePath(node);
+                appContext.triggerCommand("openInPopup", { noteIdOrPath: notePath });
+            }
+        }, TOUCH_HOLD_MS);
+
+        this.$tree.on("contextmenu", ".fancytree-node", (e) => {
+            hold.onContextMenu(e.originalEvent as MouseEvent);
+            return false; // blocks default browser right click menu
+        });
+        this.$tree.on("pointerdown", ".fancytree-node", (e) => {
+            const press = e.originalEvent as PointerEvent;
+            hold.onPointerDown(press);
+            // A mouse holds a note to drag it.
+            if (press.pointerType !== "touch") hold.cancel();
+        });
+        this.$tree.on("pointermove", (e) => hold.onPointerMove(e.originalEvent as PointerEvent));
+        this.$tree.on("pointerup pointerleave pointercancel", () => hold.cancel());
+        this.$tree[0].addEventListener("click", hold.onClickCapture, { capture: true });
     }
 
     showContextMenu(e: PointerEvent | JQuery.TouchStartEvent | JQuery.ContextMenuEvent) {

@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import Component from "../components/component.js";
 import options from "../services/options.js";
+import { toasts } from "../services/toast.js";
 import { renderInto } from "../test/render.js";
 import { useTriliumEvent } from "../widgets/react/hooks/events.js";
 import { ParentComponent, POPUP_EDITOR_NTX_ID } from "../widgets/react/react_utils.js";
@@ -84,6 +85,41 @@ describe("LazyDialog", () => {
         await summon("third");
         expect(shown).toEqual([ "second", "third" ]);
         expect(loader).toHaveBeenCalledOnce();
+    });
+
+    it("offers to reload the page when its dialog fails to load, and tries again", async () => {
+        const shown: string[] = [];
+        function Dialog() {
+            useTriliumEvent("showInfoDialog", ({ message }) => { shown.push(String(message)); });
+            return null;
+        }
+        vi.spyOn(console, "error").mockImplementation(() => {});
+        vi.stubGlobal("logInfo", vi.fn());
+        const reload = vi.spyOn(window.location, "reload").mockImplementation(() => {});
+        const loader = vi.fn<() => Promise<{ default: typeof Dialog }>>()
+            .mockRejectedValueOnce(new TypeError("Importing a module script failed."))
+            .mockResolvedValue({ default: Dialog });
+        const parent = new Component();
+        const summon = (message: string) => act(async () => {
+            void parent.handleEvent("showInfoDialog", { message, callback: () => {} });
+            await settle();
+        });
+        renderInto(
+            <ParentComponent.Provider value={parent}>
+                <LazyDialog triggerEvents={[ "showInfoDialog" ]} loader={loader} />
+            </ParentComponent.Provider>
+        );
+
+        await summon("first");
+        const failure = toasts.value.find(({ id }) => id === "dialog-load-failure");
+        expect(failure).toBeDefined();
+        failure?.buttons?.[0].onClick({ dismissToast: () => {} });
+        expect(reload).toHaveBeenCalledOnce();
+
+        await summon("second");
+        expect(shown).toEqual([ "second" ]);
+        expect(loader).toHaveBeenCalledTimes(2);
+        toasts.value = [];
     });
 });
 
