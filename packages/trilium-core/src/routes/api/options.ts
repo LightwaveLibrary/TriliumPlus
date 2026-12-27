@@ -159,6 +159,7 @@ const ALLOWED_OPTIONS = new Set<OptionNames>([
     "handwritingHand",
     "handwritingInkSettings",
     "handwritingColors",
+    "illustrationSettings",
     "textNoteVimModeNoticeShown",
     "textNoteVimInsertKeysEnabled",
     "textNoteVimStartupCommands",

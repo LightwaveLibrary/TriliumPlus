@@ -99,6 +99,7 @@ describe("NoteDetail", () => {
             isTriliumSqlite: () => false,
             isMarkdown: () => false,
             isHandwriting: () => false,
+            isIllustration: () => false,
             isIconPack: () => false,
             hasChildren: () => hasChildren,
             getLabelValue: () => null,

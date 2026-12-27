@@ -1,4 +1,4 @@
-import { type AttachmentRow, attachmentRoleTraits, type AttributeRow, type BranchRow, CANVAS_ATTACHMENT_MIME, CONTENT_EMBED_KIND_ATTRIBUTE, dayjs, getDrawingPictureTitle, isEmbeddedAttachmentRole, isImageAttachmentRole, isReminderServiceLabel, type NoteRow, NOTE_TYPE_IMAGE_ATTACHMENTS, type NoteType, parseMindMapNoteLink } from "@triliumnext/commons";
+import { type AttachmentRow, attachmentRoleTraits, type AttributeRow, type BranchRow, CANVAS_ATTACHMENT_MIME, CONTENT_EMBED_KIND_ATTRIBUTE, dayjs, getDrawingPictureTitle, getImageAttachmentTitle, isEmbeddedAttachmentRole, isImageAttachmentRole, isReminderServiceLabel, type NoteRow, NOTE_TYPE_IMAGE_ATTACHMENTS, type NoteType, parseMindMapNoteLink } from "@triliumnext/commons";
 import {
     getContentFormat, isNoteEmbed, type NoteSaveBase, type SaveConflictReason,
     type SaveConflictResponse, type SavedAttachmentBase, type SavedAttachmentRow,
@@ -427,7 +427,7 @@ function createNewNoteWithTarget(target: "into" | "after" | "before", targetBran
         const parentNote = becca.notes[rawParams.parentNoteId];
 
         // code note type can be inherited, otherwise "text" is the default
-        const inheritsCode = parentNote.type === "code" && !parentNote.isHandwriting();
+        const inheritsCode = parentNote.type === "code" && !parentNote.isDrawing();
         rawParams.type = inheritsCode ? "code" : "text";
         rawParams.mime = inheritsCode ? parentNote.mime : "text/html";
         // the type is not an explicit user choice, so a child:template of another type may still convert the note
@@ -602,7 +602,7 @@ export function checkImageAttachments(note: BNote, content: string) {
         // Spreadsheet, mind map and handwriting content is JSON storing images as bare
         // `api/attachments/{id}/image/...` URLs (no `src="..."` wrapper), so they scan with the same
         // loose pattern as Markdown.
-        const patterns: { pattern: RegExp, previewPicture?: boolean }[] = (note.isMarkdown() || note.type === "spreadsheet" || note.type === "mindMap" || note.isHandwriting())
+        const patterns: { pattern: RegExp, previewPicture?: boolean }[] = (note.isMarkdown() || note.type === "spreadsheet" || note.type === "mindMap" || note.isDrawing())
             ? [
                 // ![...](api/attachments/{id}/image/...) or similar markdown image syntax
                 { pattern: /api\/attachments\/([a-zA-Z0-9_]+)\/image/g },
@@ -665,8 +665,8 @@ export function checkImageAttachments(note: BNote, content: string) {
             continue;
         }
 
-        // Likewise for the picture of a handwriting note, which its JSON never references.
-        if (note.isHandwriting() && attachment.title === NOTE_TYPE_IMAGE_ATTACHMENTS.handwriting) {
+        // Likewise for the picture of a handwriting or an illustration note, which its JSON never references.
+        if (note.isDrawing() && attachment.title === getImageAttachmentTitle(note.type, note.mime)) {
             continue;
         }
 
@@ -1241,7 +1241,7 @@ function stripStaleSrcset(content: string): string {
 
 
 export function saveLinks(note: BNote, content: string | Uint8Array) {
-    if ((note.type !== "text" && note.type !== "relationMap" && note.type !== "llmChat" && note.type !== "spreadsheet" && note.type !== "canvas" && note.type !== "mindMap" && !note.isHandwriting() && !note.isMarkdown()) || (note.isProtected && !protectedSessionService.isProtectedSessionAvailable())) {
+    if ((note.type !== "text" && note.type !== "relationMap" && note.type !== "llmChat" && note.type !== "spreadsheet" && note.type !== "canvas" && note.type !== "mindMap" && !note.isDrawing() && !note.isMarkdown()) || (note.isProtected && !protectedSessionService.isProtectedSessionAvailable())) {
         return {
             forceFrontendReload: false,
             content
@@ -1281,9 +1281,9 @@ export function saveLinks(note: BNote, content: string | Uint8Array) {
         // Mind map node images are stored as attachments referenced by URL from the map JSON; scan
         // for orphans (inserted-then-removed images) so they get scheduled for erasure.
         ({ forceFrontendReload, content } = checkImageAttachments(note, content));
-    } else if (note.isHandwriting() && typeof content === "string") {
+    } else if (note.isDrawing() && typeof content === "string") {
         findHandwritingLinks(content, foundLinks);
-        // The images of a handwriting note are attachments referenced by URL from its JSON; scan for
+        // The images of a handwriting or an illustration note are attachments referenced by URL from its JSON; scan for
         // orphans (inserted-then-removed images) so they get scheduled for erasure, and for the
         // images of the note it was duplicated from, which it takes copies of.
         ({ forceFrontendReload, content } = checkImageAttachments(note, content));
@@ -1711,8 +1711,8 @@ function scanForLinks(note: BNote, content: string | Uint8Array) {
     // Scanned here as well as on save, so that a note arriving by import carries its links to the
     // notes it points at without having to be opened and edited first. A Markdown note is asked
     // separately: it is a `code` note, whose type alone says nothing about the links it holds. So
-    // is a handwriting note, which is scanned for the images it takes copies of.
-    if (!note || !(SCANNED_ON_IMPORT.includes(note.type) || note.isMarkdown() || note.isHandwriting())) {
+    // is a drawing, which is scanned for the images it takes copies of.
+    if (!note || !(SCANNED_ON_IMPORT.includes(note.type) || note.isMarkdown() || note.isDrawing())) {
         return;
     }
 

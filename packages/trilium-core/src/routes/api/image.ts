@@ -1,4 +1,4 @@
-import { type ImageCompressionOptions, isAcceptedImageMime, isHandwritingNote, isImageAttachmentRole, NOTE_TYPE_IMAGE_ATTACHMENTS } from "@triliumnext/commons";
+import { getImageAttachmentTitle, type ImageCompressionOptions, isAcceptedImageMime, isDrawingNote, isImageAttachmentRole, NOTE_TYPE_IMAGE_ATTACHMENTS } from "@triliumnext/commons";
 import type { Request, Response } from "../../http_interface";
 
 import becca from "../../becca/becca.js";
@@ -29,8 +29,8 @@ function returnImageInt(image: BNote | BRevision | null, res: Response) {
         // return res.send(fs.readFileSync(`${RESOURCE_DIR}/db/image-deleted.png`));
         return res.sendStatus(404);
     }
-    const isHandwriting = isHandwritingNote(image.type, image.mime);
-    if (!isHandwriting && !["image", "canvas", "mermaid", "mindMap", "spreadsheet", "plugin"].includes(image.type)) {
+    const drawingTitle = isDrawingNote(image.type, image.mime) && getImageAttachmentTitle(image.type, image.mime);
+    if (!drawingTitle && !["image", "canvas", "mermaid", "mindMap", "spreadsheet", "plugin"].includes(image.type)) {
         return res.sendStatus(400);
     }
     if (image.type === "plugin" && !image.getAttachmentByTitle(NOTE_TYPE_IMAGE_ATTACHMENTS.plugin)) {
@@ -45,8 +45,8 @@ function returnImageInt(image: BNote | BRevision | null, res: Response) {
         renderSvgAttachment(image, res, NOTE_TYPE_IMAGE_ATTACHMENTS.mindMap);
     } else if (image.type === "plugin") {
         renderSvgAttachment(image, res, NOTE_TYPE_IMAGE_ATTACHMENTS.plugin);
-    } else if (isHandwriting) {
-        renderSvgAttachment(image, res, NOTE_TYPE_IMAGE_ATTACHMENTS.handwriting);
+    } else if (drawingTitle) {
+        renderSvgAttachment(image, res, drawingTitle);
     } else if (image.type === "spreadsheet") {
         renderPngAttachment(image, res, NOTE_TYPE_IMAGE_ATTACHMENTS.spreadsheet);
     } else {

@@ -486,9 +486,9 @@ class NoteContext extends Component implements EventListener<"entitiesReloaded">
             return true;
         }
 
-        // Auto read-only based on content size is only configurable for text/code. A handwriting
-        // note grows with every stroke, and its widget honours only `#readOnly`.
-        if ((this.note.type !== "text" && this.note.type !== "code") || this.note.isHandwriting()) {
+        // Auto read-only based on content size is only configurable for text/code. A drawing
+        // grows with every stroke, and its widget honours only `#readOnly`.
+        if ((this.note.type !== "text" && this.note.type !== "code") || this.note.isDrawing()) {
             return false;
         }
 
@@ -587,7 +587,7 @@ class NoteContext extends Component implements EventListener<"entitiesReloaded">
             return false;
         }
 
-        if (!["book", "text", "code"].includes(note.type) || note.isHandwriting()) {
+        if (!["book", "text", "code"].includes(note.type) || note.isDrawing()) {
             return false;
         }
 

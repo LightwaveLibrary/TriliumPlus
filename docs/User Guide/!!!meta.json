@@ -7507,6 +7507,49 @@
                         },
                         {
                             "isClone": false,
+                            "noteId": "2ESdSsAO1ZJX",
+                            "notePath": [
+                                "pOsGYCXsbNQG",
+                                "KSZ04uQ2D1St",
+                                "2ESdSsAO1ZJX"
+                            ],
+                            "title": "Illustration",
+                            "notePosition": 190,
+                            "prefix": null,
+                            "isExpanded": false,
+                            "type": "text",
+                            "mime": "text/html",
+                            "attributes": [
+                                {
+                                    "type": "label",
+                                    "name": "shareAlias",
+                                    "value": "illustration",
+                                    "isInheritable": false,
+                                    "position": 10
+                                },
+                                {
+                                    "type": "label",
+                                    "name": "iconClass",
+                                    "value": "bx bx-palette",
+                                    "isInheritable": false,
+                                    "position": 20
+                                }
+                            ],
+                            "format": "markdown",
+                            "dataFileName": "Illustration.md",
+                            "attachments": [
+                                {
+                                    "attachmentId": "IsavAB4S94Xi",
+                                    "title": "Illustration.webp",
+                                    "role": "image",
+                                    "mime": "image/webp",
+                                    "position": 10,
+                                    "dataFileName": "Illustration_Illustration.webp"
+                                }
+                            ]
+                        },
+                        {
+                            "isClone": false,
                             "noteId": "1vHRoWCEjj0L",
                             "notePath": [
                                 "pOsGYCXsbNQG",
@@ -7514,7 +7557,7 @@
                                 "1vHRoWCEjj0L"
                             ],
                             "title": "Web View",
-                            "notePosition": 190,
+                            "notePosition": 200,
                             "prefix": null,
                             "isExpanded": false,
                             "type": "text",
@@ -7548,7 +7591,7 @@
                                 "gBbsAeiuUxI5"
                             ],
                             "title": "Mind Map",
-                            "notePosition": 200,
+                            "notePosition": 210,
                             "prefix": null,
                             "isExpanded": false,
                             "type": "text",
@@ -7591,7 +7634,7 @@
                                 "W8vYD3Q1zjCR"
                             ],
                             "title": "File",
-                            "notePosition": 220,
+                            "notePosition": 230,
                             "prefix": null,
                             "isExpanded": false,
                             "type": "text",
@@ -7809,7 +7852,7 @@
                                 "GWHEkY4I4OE3"
                             ],
                             "title": "Spreadsheets",
-                            "notePosition": 230,
+                            "notePosition": 240,
                             "prefix": null,
                             "isExpanded": false,
                             "type": "text",
@@ -7852,7 +7895,7 @@
                                 "6RM1Q7ppFVoj"
                             ],
                             "title": "Markdown",
-                            "notePosition": 240,
+                            "notePosition": 250,
                             "prefix": null,
                             "isExpanded": false,
                             "type": "text",
@@ -7895,7 +7938,7 @@
                                 "jludwdW7N4hg"
                             ],
                             "title": "Converting between note types",
-                            "notePosition": 250,
+                            "notePosition": 260,
                             "prefix": null,
                             "isExpanded": false,
                             "type": "text",

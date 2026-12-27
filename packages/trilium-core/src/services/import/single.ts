@@ -1,5 +1,5 @@
 import {
-    CHAT_FILE_MIME, getAttachedFileMime, HANDWRITING_MIME, MIND_MAP_FILE_MIME, type NoteType,
+    CHAT_FILE_MIME, getAttachedFileMime, HANDWRITING_MIME, ILLUSTRATION_MIME, MIND_MAP_FILE_MIME, type NoteType,
     RELATION_MAP_FILE_MIME
 } from "@triliumnext/commons";
 
@@ -101,6 +101,11 @@ async function importSingleFileAs(taskContext: TaskContext<"importNotes">, file:
     // `.triliumink` is the handwriting note as Trilium stores it, which the download writes.
     if (mime === HANDWRITING_MIME) {
         return importCustomType(taskContext, file, parentNote, "code", HANDWRITING_MIME);
+    }
+
+    // `.triliumart` is an illustration note, or the drawing file that its editor exports.
+    if (mime === ILLUSTRATION_MIME) {
+        return importCustomType(taskContext, file, parentNote, "code", ILLUSTRATION_MIME);
     }
 
     if (taskContext?.data?.drawingImportedAsHandwriting) {

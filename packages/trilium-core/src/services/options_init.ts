@@ -367,6 +367,7 @@ const defaultOptions: DefaultOption[] = [
     { name: "handwritingHand", value: "right", isSynced: true },
     { name: "handwritingInkSettings", value: "{}", isSynced: false },
     { name: "handwritingColors", value: "", isSynced: true },
+    { name: "illustrationSettings", value: "{}", isSynced: false },
     { name: "textNoteVimModeNoticeShown", value: "false", isSynced: false },
     { name: "textNoteVimInsertKeysEnabled", value: "false", isSynced: true },
     { name: "textNoteVimStartupCommands", value: "", isSynced: true },
@@ -474,6 +475,7 @@ const DEVICE_OPTIONS_TAKING_THEIR_DEFAULT = [
     "layoutOrientation", "noteTitleStyle", "backgroundEffects", "mcpEnabled",
     "notificationsSilent", "handwritingFingerDrawing", "handwritingTwoFingerUndo",
     "handwritingPressureSensitivity", "handwritingEraserMode", "handwritingInkSettings",
+    "illustrationSettings",
     "reminderHeldSince", "reminderPullHolds", "reminderServerHolds", "reminderPushHolds",
     "reminderPushers", "reminderAnnounced", "systemNotifications", "timePickerMinuteStep",
     "mobileTimePickerMinuteStep"

@@ -1,6 +1,6 @@
 import {
     CANVAS_ATTACHMENT_MIME, getAttachmentEmbedHref, getDrawingPictureTitle,
-    getImageAttachmentTitle, HANDWRITING_MIME, isHandwritingNote, isMarkdownMime, isNoteType, type NoteType
+    getImageAttachmentTitle, HANDWRITING_MIME, isDrawingNote, isHandwritingNote, isMarkdownMime, isNoteType, type NoteType
 } from "@triliumnext/commons";
 import {
     renderToHtml as renderMarkdownToHtml
@@ -588,7 +588,7 @@ async function importZip(taskContext: TaskContext<"importNotes">, source: ZipSou
             content = processMarkdownCodeNoteContent(content, filePath);
         }
 
-        if ((type === "mindMap" || isHandwritingNote(type, mime)) && typeof content === "string") {
+        if ((type === "mindMap" || isDrawingNote(type, mime)) && typeof content === "string") {
             content = processAttachmentImageUrls(content);
         }
 

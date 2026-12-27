@@ -5,7 +5,7 @@ import {
 } from "@triliumnext/ckeditor5/src/plugins/list_item_alignment_read_only.js";
 import type { RevisionItem, RevisionPojo } from "@triliumnext/commons";
 import { safeHostname, safeLinkPreviewHref } from "@triliumnext/commons/src/lib/link_embed.js";
-import { isHandwritingNote } from "@triliumnext/commons/src/lib/notes.js";
+import { isDrawingNote } from "@triliumnext/commons/src/lib/notes.js";
 import clsx from "clsx";
 import { diffWords } from "diff";
 import { type CSSProperties, Fragment } from "preact";
@@ -661,7 +661,7 @@ function RevisionContent({ noteContent, revisionItem, fullRevision, showDiff }: 
     if (showDiff && canDiff(revisionItem)) {
         return <RevisionContentDiff noteContent={noteContent} itemContent={content} itemType={revisionItem.type}/>;
     }
-    if (isHandwritingNote(revisionItem.type, revisionItem.mime)) {
+    if (isDrawingNote(revisionItem.type, revisionItem.mime)) {
         return <RevisionImage revisionItem={revisionItem} />;
     }
     switch (revisionItem.type) {
@@ -698,9 +698,9 @@ function RevisionContent({ noteContent, revisionItem, fullRevision, showDiff }: 
     }
 }
 
-/** Whether the revision's content can be compared to the note's, which a handwriting note's ink cannot. */
+/** Whether the revision's content can be compared to the note's, which a drawing's cannot. */
 function canDiff(revisionItem: RevisionItem) {
-    return DIFFABLE_TYPES.includes(revisionItem.type) && !isHandwritingNote(revisionItem.type, revisionItem.mime);
+    return DIFFABLE_TYPES.includes(revisionItem.type) && !isDrawingNote(revisionItem.type, revisionItem.mime);
 }
 
 /** The picture the server keeps as an attachment of the revision of a drawn note. */

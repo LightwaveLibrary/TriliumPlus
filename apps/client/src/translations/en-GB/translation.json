@@ -298,5 +298,16 @@
   },
   "llm_chat": {
     "reminder_outlook_suppressed": "It won't show while the task is done or cancelled."
+  },
+  "illustration": {
+    "tool_watercolor": "Watercolour",
+    "tool_pick": "Pick colour",
+    "panel": "Colour and layers",
+    "color": "Colour",
+    "set_color": "Use this colour",
+    "custom_color": "Choose another colour",
+    "import_shapes_one": "{{count}} layer of shapes to reshape and recolour.",
+    "import_shapes_other": "{{count}} layers of shapes to reshape and recolour.",
+    "export_svg_hint": "Shapes for Adobe Illustrator, in flat colour without the paint texture"
   }
 }

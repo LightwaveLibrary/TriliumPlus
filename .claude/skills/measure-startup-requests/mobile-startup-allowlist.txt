@@ -67,6 +67,7 @@
 /packages/commons/src/lib/favicon_contrast.ts
 /packages/commons/src/lib/font_mimes.ts
 /packages/commons/src/lib/i18n.ts
+/packages/commons/src/lib/illustration.ts
 /packages/commons/src/lib/image_mimes.ts
 /packages/commons/src/lib/katex_macros.ts
 /packages/commons/src/lib/keyboard_shortcut_display.ts

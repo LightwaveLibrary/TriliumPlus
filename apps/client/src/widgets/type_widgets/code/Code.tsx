@@ -113,10 +113,10 @@ export function ReadOnlyCode({
 
 /**
  * The media type that highlights the content of `note` in the read-only view, given its `mime`.
- * The source of a handwriting note is JSON, which its own media type names to no highlighter.
+ * The source of a drawing is JSON, which its own media type names to no highlighter.
  */
 export function getReadOnlyMime(note: FNote, mime: string | null | undefined) {
-    if (note.isHandwriting()) return "application/json";
+    if (note.isDrawing()) return "application/json";
     return mime ?? "text/plain";
 }
 

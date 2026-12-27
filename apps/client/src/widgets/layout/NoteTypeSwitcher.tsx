@@ -1,7 +1,7 @@
 import "./NoteTypeSwitcher.css";
 
 import type { MimeType, NoteType } from "@triliumnext/commons";
-import { getCodeLanguageIcon, HANDWRITING_MIME } from "@triliumnext/commons/src/lib/notes.js";
+import { getCodeLanguageIcon, HANDWRITING_MIME, isDrawingNote } from "@triliumnext/commons/src/lib/notes.js";
 import {
     type Dispatch, type StateUpdater, useCallback, useEffect, useMemo, useState
 } from "preact/hooks";
@@ -201,10 +201,10 @@ export function useNoteTypeItems({ currentNoteType, currentNoteMime, note, setMo
             return;
         }
 
-        // Confirm change if the note already has a content. A handwriting note is a code note, and
-        // its ink shows as JSON in any other one.
-        const isHandwriting = mime === HANDWRITING_MIME;
-        if (type !== currentNoteType || isHandwriting !== note.isHandwriting()) {
+        // Confirm change if the note already has a content. A drawing is a code note, and
+        // shows as JSON in any other one.
+        const hasDrawing = isDrawingNote(type, mime) || note.isDrawing();
+        if (type !== currentNoteType || hasDrawing) {
             const blob = await note.getBlob();
 
             if (blob?.content && blob.content.trim().length) {
@@ -218,7 +218,7 @@ export function useNoteTypeItems({ currentNoteType, currentNoteMime, note, setMo
 
     const items: MenuItem<unknown>[] = [];
     for (const { isNew, isBeta, type, mime, title } of noteTypes) {
-        if (noCodeNotes || type !== "code" || mime === HANDWRITING_MIME) {
+        if (noCodeNotes || type !== "code" || isDrawingNote(type, mime)) {
             items.push({
                 title: escapeHtml(title),
                 checked: isCurrentNoteType({ type, mime }, note),

@@ -129,6 +129,13 @@ export function exportNoteAsPdf(note: FNote, notePath: string) {
  * from the picture its last save wrote.
  */
 export async function exportNoteAsImage(note: FNote, format: PictureFormat) {
+    if (note.isIllustration()) {
+        const { downloadIllustration } = await import(
+            "../widgets/type_widgets/illustration/illustration_files");
+        await downloadIllustration(note, format);
+        return;
+    }
+
     const ntxId = note.isHandwriting() ? undefined : getActiveNtxIdShowing(note);
     if (ntxId) {
         appContext.triggerEvent(format === "svg" ? "exportSvg" : "exportPng", { ntxId });
@@ -281,6 +288,7 @@ function getOriginalFormatName(note: FNote) {
     if (note.type === "canvas") return t("note_types.canvas");
     if (note.type === "spreadsheet") return t("note_types.spreadsheet");
     if (note.isHandwriting()) return t("note_types.handwriting");
+    if (note.isIllustration()) return t("note_types.illustration");
     if (note.type === "llmChat") return t("note_types.llm-chat");
     if (note.type === "file") return t("note_types.file");
     if (note.type === "image") return t("note_types.image");
@@ -294,10 +302,10 @@ const PICTURE_NOTE_TYPES: NoteType[] = [ "mermaid", "mindMap", "canvas" ];
 
 /**
  * Whether `note` is drawn as a picture, which it can be exported and copied as: a diagram, a mind
- * map, a canvas, a handwriting note or a note of a plugin note type drawn as a picture.
+ * map, a canvas, a handwriting or illustration note or a note of a plugin note type drawn as a picture.
  */
 export function isPictureNote(note: FNote) {
-    return PICTURE_NOTE_TYPES.includes(note.type) || note.isHandwriting()
+    return PICTURE_NOTE_TYPES.includes(note.type) || note.isDrawing()
         || (note.type === "plugin" && isPluginNoteTypeDrawn(note.mime));
 }
 

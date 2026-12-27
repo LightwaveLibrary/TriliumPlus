@@ -2,7 +2,7 @@
 
 import { types as extToMime } from "mime-types";
 import {
-    CHAT_FILE_MIME, HANDWRITING_MIME, MIND_MAP_FILE_MIME, type NoteType, RELATION_MAP_FILE_MIME,
+    CHAT_FILE_MIME, HANDWRITING_MIME, ILLUSTRATION_FILE_EXTENSION, ILLUSTRATION_MIME, MIND_MAP_FILE_MIME, type NoteType, RELATION_MAP_FILE_MIME,
     type TaskData
 } from "@triliumnext/commons";
 import { extname } from "../utils/path";
@@ -88,6 +88,7 @@ const EXTENSION_TO_MIME = new Map<string, string>([
     [".triliummind", MIND_MAP_FILE_MIME],
     [".triliumrelmap", RELATION_MAP_FILE_MIME],
     [".triliumink", HANDWRITING_MIME],
+    [`.${ILLUSTRATION_FILE_EXTENSION}`, ILLUSTRATION_MIME],
     [".triliumchat", CHAT_FILE_MIME]
 ]);
 
