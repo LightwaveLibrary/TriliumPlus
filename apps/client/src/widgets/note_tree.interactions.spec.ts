@@ -411,6 +411,52 @@ describe("the buttons and menus of the tree", () => {
         expect(showContextMenu).toHaveBeenCalledOnce();
     });
 
+    it("opens the menu once for a finger held on a note in the desktop layout", async () => {
+        const widget = await renderTree();
+        const showContextMenu = vi.spyOn(widget, "showContextMenu").mockReturnValue(undefined);
+        const node = nodeOf(widget, "c");
+        const title = titleOf(node);
+        const press = (type: string, init: PointerEventInit = {}) => title.dispatchEvent(
+            new PointerEvent(type, { bubbles: true, pointerType: "touch", ...init }));
+        vi.useFakeTimers({ toFake: [ "setTimeout", "clearTimeout" ] });
+
+        for (const [ type, init ] of [
+            [ "pointermove", { clientY: 40 } ], [ "pointerup", {} ], [ "pointercancel", {} ]
+        ] as const) {
+            press("pointerdown");
+            vi.advanceTimersByTime(200);
+            press(type, init);
+            vi.advanceTimersByTime(1000);
+            expect(showContextMenu, type).not.toHaveBeenCalled();
+        }
+        press("pointerdown", { pointerType: "mouse" });
+        vi.advanceTimersByTime(1000);
+        expect(showContextMenu).not.toHaveBeenCalled();
+
+        press("pointerdown");
+        vi.advanceTimersByTime(400);
+        expect(showContextMenu).toHaveBeenCalledOnce();
+        expect($.ui.fancytree.getNode(showContextMenu.mock.calls[0][0] as unknown as Event)).toBe(node);
+
+        // Android raises `contextmenu` for the same press, and the release ends in a click.
+        const setActive = vi.spyOn(node, "setActive");
+        title.dispatchEvent(mouse("contextmenu", { button: 2 }));
+        press("pointerup");
+        const click = mouse("click");
+        title.dispatchEvent(click);
+        expect(click.defaultPrevented).toBe(true);
+        expect(setActive).not.toHaveBeenCalled();
+        expect(showContextMenu).toHaveBeenCalledOnce();
+
+        // A hold that the browser takes over leaves the next right-click working.
+        press("pointerdown");
+        vi.advanceTimersByTime(400);
+        press("pointercancel");
+        press("pointerdown", { pointerType: "mouse", button: 2 });
+        title.dispatchEvent(mouse("contextmenu", { button: 2 }));
+        expect(showContextMenu).toHaveBeenCalledTimes(3);
+    });
+
     it("runs a keyboard action on the active note, with the selected ones", async () => {
         vi.spyOn(keyboardActionsService, "getActionsForScope").mockResolvedValue([
             { actionName: "deleteNotes", effectiveShortcuts: [ "Delete" ] },
