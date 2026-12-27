@@ -1,6 +1,6 @@
 {
   "name": "@triliumplus/gateway",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "description": "TriliumPlus sign-in gateway: organization users, 2FA and one Trilium instance per user",
   "private": true,
   "license": "AGPL-3.0-only",
