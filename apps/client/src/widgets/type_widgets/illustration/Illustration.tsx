@@ -14,6 +14,7 @@ import { useSpacedUpdate } from "../../react/hooks/dom";
 import { useEditorSpacedUpdate } from "../../react/hooks/editor";
 import { useEffectiveReadOnly } from "../../react/hooks/note_context";
 import { useTriliumOption } from "../../react/hooks/options";
+import LinkButton from "../../react/LinkButton";
 import { useNoteFullscreen } from "../helpers/note_fullscreen";
 import { TypeWidgetProps } from "../type_widget";
 import { createLayer, type Drawing, readDrawing, writeDrawing } from "./illustration_document";
@@ -184,7 +185,14 @@ export default function Illustration({ note, noteContext }: TypeWidgetProps) {
                 >
                     {state && surface && !isReadOnly && (
                         <>
-                            <ToolRail tool={state.tool} onToolChange={(tool) => surface.setTool(tool)} />
+                            <div className="illustration-tool-column">
+                                <ToolRail tool={state.tool} onToolChange={(tool) => surface.setTool(tool)} />
+                                <LinkButton
+                                    className="illustration-tutorial-link"
+                                    text={t("illustration.tutorial")}
+                                    onClick={() => openDialog({ kind: "tutorial" })}
+                                />
+                            </div>
                             <IllustrationToolbar
                                 surface={surface}
                                 state={state}
