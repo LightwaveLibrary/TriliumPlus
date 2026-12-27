@@ -88,10 +88,7 @@ export function forgetShare({ shareId, rootNoteId }: ShareState) {
 
 /** Marks the root of a share, so that the client shows it as one and with the role of the user. */
 export function markRoot(shareId: string, rootNoteId: string, role: CollaborationRole) {
-    const root = becca.getNote(rootNoteId);
-    if (!root) {
-        return;
-    }
+    const root = becca.getNoteOrThrow(rootNoteId);
     const marker = becca.attributes[markerId(shareId)];
     if (marker?.value !== role) {
         if (!marker && !root.hasOwnedLabel("color")) {
@@ -133,13 +130,12 @@ async function pull(hub: HubClient, share: HubShare, { seq: since }: ShareState,
         return { seq, changes };
     }
     const everything = await hub.getChanges(share.id, 0);
-    const incoming = since === everything.seq || since === 0
-        ? [] : (await hub.getChanges(share.id, since)).changes;
-    const incomingKeys = new Set(incoming.map(({ key }) => key));
+    const incomingKeys = new Set(changes.map(({ key }) => key));
     return {
-        seq: everything.seq,
+        // What is newer in `everything` comes again with the next run.
+        seq,
         changes: [
-            ...incoming,
+            ...changes,
             ...everything.changes.filter(({ key }) => drift.has(key) && !incomingKeys.has(key))
         ]
     };

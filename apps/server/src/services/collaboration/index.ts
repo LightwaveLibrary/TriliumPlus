@@ -131,12 +131,12 @@ export class CollaborationService {
 
     private async requireShare(noteId: string) {
         const note = becca.getNoteOrThrow(noteId);
-        this.state ??= await this.hub.getState();
-        const share = findShare(note, this.state.shares);
-        if (!share) {
-            throw new HubError(404, t("collaboration.not-shared"));
+        const { shares } = this.state ?? await this.hub.getState();
+        const share = findShare(note, shares);
+        if (share) {
+            return share;
         }
-        return share;
+        throw new HubError(404, t("collaboration.not-shared"));
     }
 
     /** Runs a sync at the start and with every change that the gateway tells of. */
