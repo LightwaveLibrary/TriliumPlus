@@ -28,6 +28,9 @@ describe("catalogue requests", () => {
             "assets/v1/translations/de/entry.json"
         ]);
 
+        // A copy kept by the browser is checked with the server, as two builds can share a version.
+        expect(fetchMock.mock.calls.map(([ , init ]) => init)).toEqual([ { cache: "no-cache" }, { cache: "no-cache" } ]);
+
         expect(await takeCatalogue("de", "translation")).toEqual({ url: "assets/v1/translations/de/translation.json" });
         expect(await takeCatalogue("de", "entry")).toEqual({ url: "assets/v1/translations/de/entry.json" });
         expect(fetchMock).toHaveBeenCalledTimes(2);

@@ -50,7 +50,9 @@ const CATALOGUE_LOCALES: Record<string, string> = {
 
 async function fetchCatalogue(lng: string, ns: string): Promise<Catalogue> {
     const url = `${window.glob.assetPath}/translations/${CATALOGUE_LOCALES[lng] ?? lng}/${ns}.json`;
-    const response = await fetch(url);
+    // The server lets browsers keep this file for a year, and its address names only the Trilium
+    // version, so a build of the same version with new strings has to be asked for.
+    const response = await fetch(url, { cache: "no-cache" });
     if (!response.ok) {
         throw new Error(`Could not load ${url}: ${response.status} ${response.statusText}`.trim());
     }
