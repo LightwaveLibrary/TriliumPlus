@@ -8,6 +8,8 @@ const dataDir = process.env.TRILIUM_DATA_DIR ?? ".";
 // Trilium's marker of a requested setup: it answers as not initialized, with its database in place.
 const hasExistingData = existsSync(path.join(dataDir, "setup.json"));
 let initialized = false;
+const recordRun = (event) => appendFileSync(path.join(dataDir, "runs.txt"), `${event} ${process.pid}\n`);
+recordRun("start");
 
 const server = http.createServer((req, res) => {
     if (req.url === "/api/setup/status") {
@@ -44,4 +46,7 @@ server.on("upgrade", (req, socket) => {
 });
 
 server.listen(port, process.env.TRILIUM_NETWORK_HOST);
-process.on("SIGTERM", () => server.close(() => process.exit(0)));
+process.on("SIGTERM", () => server.close(() => setTimeout(() => {
+    recordRun("stop");
+    process.exit(0);
+}, Number(process.env.FAKE_STOP_DELAY ?? 0))));
