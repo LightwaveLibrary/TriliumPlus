@@ -6,7 +6,8 @@ To import a note:
     *   _Safe import_ is automatically on to prevent accidental running of foreign scripts.
 *   To configure an import, there is a dedicated dialog which can be accessed from either <a class="reference-link" href="UI%20Elements/Note%20Tree.md">Note Tree</a> → _Import into note_ or <a class="reference-link" href="UI%20Elements/Note%20menu.md">Note menu</a> → _Import into note_.
     *   This feature allows for dedicated importers for others apps such as <a class="reference-link" href="Import%20%26%20Export/Importing%20data%20from%20other%20applications/Obsidian.md">Obsidian</a> or <a class="reference-link" href="Import%20%26%20Export/Importing%20data%20from%20other%20applications/Microsoft%20OneNote.md">Microsoft OneNote</a>.
-    *   _Safe import_ as well as other options can be configured from the collapsed _Options_ section at the bottom.
+    *   _Safe import_ as well as other options can be configured from the collapsed _Options_ section at the bottom. With _Safe import_ off, importing a `.zip` file asks for a confirmation first.
+    *   Applications that other people share can be imported from the <a class="reference-link" href="Import%20%26%20Export/App%20Library.md">App Library</a>.
 
 To export a note, right click the note in the <a class="reference-link" href="UI%20Elements/Note%20Tree.md">Note Tree</a> and select _Export_, or select _Export_ in the <a class="reference-link" href="UI%20Elements/Note%20menu.md">Note menu</a>. The export starts as soon as you select a format. For a note with children, the submenu lists the formats under two headings:
 

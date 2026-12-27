@@ -1,0 +1,47 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { downloadLibraryApp, loadLibraryApps, parseLibraryIndex } from "./app_library";
+
+const APP = {
+    id: "glucose-tracker", name: "Glucose Tracker", description: "Logs readings.", author: "ann",
+    contact: null, scripts: "frontend", reviewed: true, icon: "bx bx-droplet",
+    file: "apps/glucose-tracker/app.zip"
+};
+
+describe("the app library", () => {
+    afterEach(() => {
+        vi.unstubAllGlobals();
+    });
+
+    it("keeps complete apps and distrusts unknown values", () => {
+        expect(parseLibraryIndex({ apps: [
+            APP,
+            { ...APP, id: "../evil" },
+            { ...APP, name: undefined },
+            null,
+            { ...APP, id: "other", scripts: "new-kind", reviewed: "yes", icon: "x\" onclick", contact: 5, file: "https://evil.example/a.zip" }
+        ] })).toEqual([
+            APP,
+            { ...APP, id: "other", scripts: "backend", reviewed: false, icon: null, file: "apps/other/app.zip" }
+        ]);
+        expect(() => parseLibraryIndex({})).toThrow();
+        expect(() => parseLibraryIndex(null)).toThrow();
+    });
+
+    it("reads the list and the zip from the website, and reports failures", async () => {
+        const fetchMock = vi.fn(async (url: URL) => new Response(
+            url.pathname.endsWith("index.json") ? JSON.stringify({ apps: [ APP ] }) : "zip"));
+        vi.stubGlobal("fetch", fetchMock);
+
+        const [ app ] = await loadLibraryApps();
+        const file = await downloadLibraryApp(app);
+        expect(file.name).toBe("glucose-tracker.zip");
+        expect(await file.text()).toBe("zip");
+        expect(fetchMock.mock.calls.map(([ url ]) => url.pathname)).toEqual([
+            "/triliumplus-library/index.json", "/triliumplus-library/apps/glucose-tracker/app.zip"
+        ]);
+
+        vi.stubGlobal("fetch", async () => new Response("", { status: 404 }));
+        await expect(loadLibraryApps()).rejects.toThrow("404");
+    });
+});

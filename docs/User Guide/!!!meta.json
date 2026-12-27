@@ -4644,6 +4644,41 @@
                                             "attachments": []
                                         }
                                     ]
+                                },
+                                {
+                                    "isClone": false,
+                                    "noteId": "YuvhsGAqFTkp",
+                                    "notePath": [
+                                        "pOsGYCXsbNQG",
+                                        "gh7bpGYxajRS",
+                                        "mHbBMPDPkVV5",
+                                        "YuvhsGAqFTkp"
+                                    ],
+                                    "title": "App Library",
+                                    "notePosition": 50,
+                                    "prefix": null,
+                                    "isExpanded": false,
+                                    "type": "text",
+                                    "mime": "text/html",
+                                    "attributes": [
+                                        {
+                                            "type": "label",
+                                            "name": "shareAlias",
+                                            "value": "app-library",
+                                            "isInheritable": false,
+                                            "position": 10
+                                        },
+                                        {
+                                            "type": "label",
+                                            "name": "iconClass",
+                                            "value": "bx bx-store",
+                                            "isInheritable": false,
+                                            "position": 20
+                                        }
+                                    ],
+                                    "format": "markdown",
+                                    "dataFileName": "App Library.md",
+                                    "attachments": []
                                 }
                             ]
                         },

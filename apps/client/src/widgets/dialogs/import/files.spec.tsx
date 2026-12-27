@@ -3,6 +3,7 @@ import { useState } from "preact/hooks";
 import { act } from "preact/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import dialog from "../../../services/dialog";
 import importService from "../../../services/import";
 import utils from "../../../services/utils";
 import { renderInto } from "../../../test/render";
@@ -104,10 +105,23 @@ describe("importing files", () => {
         await mount();
         await choose(files);
         await turnOffOptions();
+        const confirm = vi.spyOn(dialog, "confirm").mockResolvedValueOnce(false);
+        await pressImport();
+        expect(closeDialog).not.toHaveBeenCalled();
+        expect(upload).not.toHaveBeenCalled();
+
+        confirm.mockResolvedValueOnce(true);
         await pressImport();
         const options = upload.mock.lastCall?.[3];
         expect(Object.keys(options)).toHaveLength(8);
         expect(new Set(Object.values(options))).toEqual(new Set([ "false" ]));
+
+        // Only an archive can bring scripts that run on their own.
+        confirm.mockClear();
+        await choose(files.slice(0, 1));
+        await pressImport();
+        expect(confirm).not.toHaveBeenCalled();
+        expect(upload).toHaveBeenCalledTimes(2);
     });
 
     it("does not shrink images when image compression is off", async () => {

@@ -1,6 +1,7 @@
 import type { NativeImportOptions, NativeImportPickedFile } from "@triliumnext/commons";
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 
+import dialog from "../../../services/dialog.js";
 import { t } from "../../../services/i18n.js";
 import importService, { type UploadFilesOptions } from "../../../services/import.js";
 import utils from "../../../services/utils.js";
@@ -29,6 +30,12 @@ function FilesPanel({ parentNoteId, closeDialog, setFooter }: ImportProviderPane
     const [optionsShown, setOptionsShown] = useState(false);
 
     const doImport = useCallback(async () => {
+        const names = [...(files ?? []).map((file) => file.name), ...(nativeFiles ?? []).map((file) => file.fileName)];
+        if (!safeImport && names.some((name) => /\.zip$/i.test(name))
+            && !await dialog.confirm(t("import.unsafeImportWarning"))) {
+            return;
+        }
+
         // Close immediately and let the shared import toasts (registered in import.ts) report progress,
         // completion and any error over the WebSocket. Rejections are swallowed so these void-ed calls
         // don't raise an unhandled rejection.

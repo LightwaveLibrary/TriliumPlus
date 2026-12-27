@@ -7,6 +7,8 @@ Active content problem of safety, especially when this active content comes from
 
 When [importing](Import%20%26%20Export.md) into Trilium, _safe mode_ is active by default which will try to prevent untrusted code from executing. For example, a [custom widget](../Scripting/Frontend%20Basics/Custom%20Widgets.md) needs the `#widget` [label](../Advanced%20Usage/Attributes/Labels.md) in order to function; safe import works by renaming that label to `#disabled:widget`.
 
+Applications from the <a class="reference-link" href="Import%20%26%20Export/App%20Library.md">App Library</a> that use scripts are imported without safe import, after a warning that you have to confirm.
+
 This applies to every attribute an import creates: those in a Trilium .zip export, and those made from the properties of other formats (such as the YAML front matter of a Markdown file, an Evernote tag, or a Notion, Anytype or Obsidian property).
 
 ## Safe mode

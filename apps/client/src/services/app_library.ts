@@ -1,0 +1,72 @@
+/** The website of the public library, whose `index.json` lists the apps. */
+export const APP_LIBRARY_URL = "https://magazinebrute.github.io/triliumplus-library/";
+
+/** What the checks of the library found: no scripts, browser scripts, or also server scripts. */
+export type AppScripts = "none" | "frontend" | "backend";
+
+export interface LibraryApp {
+    id: string;
+    name: string;
+    description: string;
+    author: string;
+    contact: string | null;
+    scripts: AppScripts;
+    /** Whether a maintainer of the library looked at the app before it was listed. */
+    reviewed: boolean;
+    icon: string | null;
+    /** The path of the zip, relative to {@link APP_LIBRARY_URL}. */
+    file: string;
+}
+
+/** Reads the list of apps. Rejects when the library can't be reached. */
+export async function loadLibraryApps(): Promise<LibraryApp[]> {
+    const response = await request("index.json", { cache: "no-cache" });
+    return parseLibraryIndex(await response.json());
+}
+
+/** Downloads the zip of an app, named after the app. */
+export async function downloadLibraryApp(app: LibraryApp): Promise<File> {
+    const response = await request(app.file);
+    return new File([ await response.blob() ], `${app.id}.zip`, { type: "application/zip" });
+}
+
+/** Keeps the apps of an `index.json` that have all the fields this version reads. */
+export function parseLibraryIndex(index: unknown): LibraryApp[] {
+    if (!isRecord(index) || !Array.isArray(index.apps)) {
+        throw new Error("The app library has an unknown format.");
+    }
+
+    const apps: LibraryApp[] = [];
+    for (const app of index.apps) {
+        if (!isRecord(app) || typeof app.id !== "string" || !/^[a-z0-9-]+$/.test(app.id)
+            || typeof app.name !== "string" || typeof app.description !== "string"
+            || typeof app.author !== "string") {
+            continue;
+        }
+        apps.push({
+            id: app.id,
+            name: app.name,
+            description: app.description,
+            author: app.author,
+            contact: typeof app.contact === "string" ? app.contact : null,
+            // An unknown value gets the strongest warning.
+            scripts: app.scripts === "none" || app.scripts === "frontend" ? app.scripts : "backend",
+            reviewed: app.reviewed === true,
+            icon: typeof app.icon === "string" && /^bx bx[a-z0-9-]+$/.test(app.icon) ? app.icon : null,
+            file: `apps/${app.id}/app.zip`
+        });
+    }
+    return apps;
+}
+
+async function request(path: string, init?: RequestInit) {
+    const response = await fetch(new URL(path, APP_LIBRARY_URL), { credentials: "omit", ...init });
+    if (!response.ok) {
+        throw new Error(`The app library answered ${response.status}.`);
+    }
+    return response;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+    return typeof value === "object" && value !== null;
+}
