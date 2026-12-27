@@ -131,7 +131,7 @@ export class CollaborationService {
 
     private async requireShare(noteId: string) {
         const note = becca.getNoteOrThrow(noteId);
-        const { shares } = this.state ?? await this.hub.getState();
+        const { shares } = await (this.state ?? this.hub.getState());
         const share = findShare(note, shares);
         if (share) {
             return share;
