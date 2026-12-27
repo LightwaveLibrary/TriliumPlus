@@ -164,6 +164,7 @@ describe("signing in", () => {
         expect(echo.host).toBe("127.0.0.1");
         expect(echo.localNetwork).toBe("false");
         expect(echo.updateCheck).toBe("false");
+        expect(echo.plusVersion).toBe(JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version);
         expect(echo.cookie ?? "").not.toContain("tplus_");
         expect(echo.forwardedFor).toBe("127.0.0.1");
     });

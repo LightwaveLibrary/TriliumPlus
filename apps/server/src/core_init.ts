@@ -87,7 +87,8 @@ export async function initializeServerCore() {
         setupPlatform,
         extraAppInfo: {
             nodeVersion: process.version,
-            dataDirectory: path.resolve(dataDirs.TRILIUM_DATA_DIR)
+            dataDirectory: path.resolve(dataDirs.TRILIUM_DATA_DIR),
+            triliumPlusVersion: process.env.TRILIUMPLUS_VERSION
         }
     });
 }

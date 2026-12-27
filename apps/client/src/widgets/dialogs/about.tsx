@@ -72,6 +72,13 @@ export default function AboutDialog() {
         />;
     }), []);
 
+    const plusVersion = appInfo?.triliumPlusVersion;
+    const triliumVersion = t("about.version", {
+        appVersion: appInfo?.appVersion,
+        dbVersion: appInfo?.dbVersion,
+        syncVersion: appInfo?.syncVersion
+    });
+
     return (
         <Modal
             className={clsx(["about-dialog", channel])}
@@ -90,12 +97,8 @@ export default function AboutDialog() {
 
                 <PropertySheet className="about-dialog-property-sheet">
                     <PropertySheetItem label={t("about.version_label")}>
-                        {t("about.version", {
-                            appVersion: appInfo?.appVersion,
-                            dbVersion: appInfo?.dbVersion,
-                            syncVersion: appInfo?.syncVersion
-                        })}
-                        <div className="build-info">
+                        {plusVersion ? t("about.triliumplus_version", { plusVersion, triliumVersion }) : triliumVersion}
+                        {!plusVersion && <div className="build-info">
                             <Trans
                                 i18nKey="about.build_info"
                                 values={{
@@ -105,7 +108,7 @@ export default function AboutDialog() {
                                     buildRevision: <RevisionLink appInfo={appInfo} /> as React.ReactElement
                                 }}
                             />
-                        </div>
+                        </div>}
                     </PropertySheetItem>
 
                     <PropertySheetItem className="contributor-list use-tn-links" label={t("about.contributors_label")}>

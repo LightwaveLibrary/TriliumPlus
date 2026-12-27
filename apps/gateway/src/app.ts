@@ -149,7 +149,8 @@ export function createGateway(config: GatewayConfig, deps: GatewayDeps = {}): Ga
         triliumMain: config.triliumMain,
         idleMinutes: config.idleMinutes,
         startTimeoutSeconds: config.instanceStartTimeoutSeconds,
-        instanceEnv: config.instanceEnv
+        instanceEnv: config.instanceEnv,
+        version: config.version
     });
     const loginLimiter = new RateLimiter();
     const usage = new UsageTracker(db);
