@@ -320,6 +320,14 @@ export async function buildTreeContextMenuItems(ctx: TreeContextMenuContext): Pr
 
         { kind: "separator" },
 
+        glob.isCollaborationAvailable ? {
+            title: t("collaboration.menu-item"),
+            uiIcon: "bx bx-group",
+            enabled: noSelectedNotes && isNotRoot && notOptionsOrHelp,
+            handler: () => appContext.triggerCommand("showCollaborationDialog",
+                { noteId: note.noteId })
+        } : null,
+
         {
             title: t("tree-context-menu.reminders"),
             uiIcon: "bx bx-alarm",

@@ -42,6 +42,13 @@ export default function MobileNotePanel() {
         show();
     });
 
+    // Without a right pane, a tab that something asks for opens in the panel.
+    useTriliumEvent("selectRightPaneTab", ({ tabId }) => {
+        if (hasRightPane || !noteContext?.isActive()) return;
+        setSelectedTabId(tabId);
+        show();
+    });
+
     return (
         <div className="mobile-note-panel-button">
             {note && (hasRightPane ? (

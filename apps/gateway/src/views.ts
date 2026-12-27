@@ -1,3 +1,4 @@
+import type { Invitation } from "./collaboration.ts";
 import type { AuditEntry, Role, Session, Token, User, UserActivity } from "./db.ts";
 import type { SmtpField, SmtpSettings } from "./mailer.ts";
 import type { NoteStats } from "./usage.ts";
@@ -151,11 +152,14 @@ export function formatBytes(bytes: number): string {
 
 const when = (ms: number | null) => ms ? new Date(ms).toISOString().replace("T", " ").slice(0, 16) + " UTC" : "never";
 
-export function accountPage(me: PageUser, sessions: Session[], currentHash: string, mfa: MfaSummary, flash?: { error?: string; ok?: string }): string {
+export function accountPage(me: PageUser, sessions: Session[], currentHash: string, mfa: MfaSummary, flash?: { error?: string; ok?: string }, invitations: Invitation[] = []): string {
+    const invited = invitations.map((invitation) => `<tr><td>${esc(invitation.title)}</td><td>${esc(invitation.owner.name)}</td><td>${esc(accessLabel(invitation.role))}</td><td><a class="button" href="/plus/shared/${esc(invitation.shareId)}">Answer</a></td></tr>`).join("");
     const rows = sessions.map((s) => `<tr><td>${esc(s.user_agent ?? "Unknown browser")}${s.id_hash === currentHash ? ` <span class="badge running">this browser</span>` : ""}</td><td>${esc(s.ip ?? "")}</td><td>${when(s.last_seen_at)}</td></tr>`).join("");
     return layout("Account", `
         ${notice(flash?.error)}${notice(flash?.ok, "ok")}
         <div class="card"><h1>${esc(me.user.name)}</h1><p class="muted">${esc(me.user.email)} · <span class="badge ${esc(me.user.role)}">${esc(roleLabel(me.user.role))}</span></p></div>
+        ${invited && `<div class="card"><h2>Invitations to collaborate</h2>
+            <table><thead><tr><th>Note or folder</th><th>From</th><th>Access</th><th></th></tr></thead><tbody>${invited}</tbody></table></div>`}
         ${accountMfaSection(me, mfa)}
         <div class="card"><h2>Change password</h2>
             <form method="post" action="/plus/account/password">${csrfField(me.csrf)}
@@ -169,6 +173,18 @@ export function accountPage(me: PageUser, sessions: Session[], currentHash: stri
             <table><thead><tr><th>Browser</th><th>IP address</th><th>Last active</th></tr></thead><tbody>${rows}</tbody></table>
             <form method="post" action="/plus/account/sign-out-others" class="actions">${csrfField(me.csrf)}<button class="secondary" type="submit">Sign out everywhere else</button></form>
         </div>`, { me });
+}
+
+const accessLabel = (role: Invitation["role"]) => role === "write" ? "Read and write" : "Read and comment";
+
+export function invitationPage(me: PageUser, { shareId, title, owner, role }: Invitation): string {
+    return layout("Invitation", `<div class="card"><h1>Collaborate on "${esc(title)}"</h1>
+        <p>${esc(owner.name)} (${esc(owner.email)}) invited you to this note or folder. ${role === "write" ? "You can read it, change it and comment on it." : "You can read it and comment on it, but not change it."}</p>
+        <p class="muted">When you accept, it appears in blue at the top level of your notes.</p>
+        <form method="post" action="/plus/shared/${esc(shareId)}" class="actions">${csrfField(me.csrf)}
+            <button type="submit" name="answer" value="accept">Accept</button>
+            <button class="secondary" type="submit" name="answer" value="decline">Decline</button>
+        </form></div>`, { me, narrow: true });
 }
 
 export interface AdminView {

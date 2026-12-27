@@ -9909,6 +9909,57 @@
                         },
                         {
                             "isClone": false,
+                            "noteId": "JDUbbRXFmZEG",
+                            "notePath": [
+                                "pOsGYCXsbNQG",
+                                "tC7s2alapj8V",
+                                "JDUbbRXFmZEG"
+                            ],
+                            "title": "Collaborating with other people",
+                            "notePosition": 80,
+                            "prefix": null,
+                            "isExpanded": false,
+                            "type": "text",
+                            "mime": "text/html",
+                            "attributes": [
+                                {
+                                    "type": "label",
+                                    "name": "shareAlias",
+                                    "value": "collaboration",
+                                    "isInheritable": false,
+                                    "position": 10
+                                },
+                                {
+                                    "type": "label",
+                                    "name": "iconClass",
+                                    "value": "bx bx-group",
+                                    "isInheritable": false,
+                                    "position": 20
+                                }
+                            ],
+                            "format": "markdown",
+                            "dataFileName": "Collaborating with other people.md",
+                            "attachments": [
+                                {
+                                    "attachmentId": "3Q3Q4MIRWgiG",
+                                    "title": "image.png",
+                                    "role": "image",
+                                    "mime": "image/png",
+                                    "position": 10,
+                                    "dataFileName": "Collaborating with other people_image.png"
+                                },
+                                {
+                                    "attachmentId": "qVsa7q4sJM1A",
+                                    "title": "image.png",
+                                    "role": "image",
+                                    "mime": "image/png",
+                                    "position": 10,
+                                    "dataFileName": "1_Collaborating with other people_image.png"
+                                }
+                            ]
+                        },
+                        {
+                            "isClone": false,
                             "noteId": "5668rwcirq1t",
                             "notePath": [
                                 "pOsGYCXsbNQG",

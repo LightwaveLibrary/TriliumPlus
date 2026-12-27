@@ -120,6 +120,9 @@ describe("dispatchMessage", () => {
         expect(appCtx.triggerEvent)
             .toHaveBeenCalledWith("reminderListChanged", { revision: "k.5" });
 
+        await ws.dispatchMessage({ type: "collaboration-changed" });
+        expect(appCtx.triggerEvent).toHaveBeenCalledWith("collaborationChanged", {});
+
         await ws.dispatchMessage({ type: "toast", message: "hi", timeout: 5 } as any);
         expect(toast.showMessage).toHaveBeenCalledWith("hi", 5);
 
@@ -611,7 +614,8 @@ describe("WebSocket transport", () => {
         lastSocket.onmessage?.(ping);
         expect(listener).toHaveBeenCalledOnce();
         expect(appCtx.triggerEvent.mock.calls).toEqual([
-            [ "reminderStatusChanged", { noteIds: null } ], [ "reminderListChanged", {} ]
+            [ "reminderStatusChanged", { noteIds: null } ], [ "reminderListChanged", {} ],
+            [ "collaborationChanged", {} ]
         ]);
     });
 

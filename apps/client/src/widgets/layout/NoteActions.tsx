@@ -256,6 +256,13 @@ export function NoteContextMenu({ note, noteContext, leadingViewActions = [], tr
 
                 <FormDropdownDivider />
 
+                {glob.isCollaborationAvailable && (
+                    <CommandItem icon="bx bx-group" text={t("collaboration.menu-item")}
+                        disabled={isInOptionsOrHelp || note.noteId === "root"}
+                        command={() => parentComponent?.triggerCommand("showCollaborationDialog", {
+                            noteId: note.noteId
+                        })} />
+                )}
                 <CommandItem icon="bx bx-alarm" text={t("reminder_dialog.set_reminder")}
                     disabled={isInOptionsOrHelp}
                     command={() => parentComponent?.triggerCommand("showReminderDialog", {

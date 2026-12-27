@@ -22,6 +22,7 @@ import { createDeliveryRecordFile } from "./services/notifications/delivery_reco
 import { createReactiveOidcMiddleware } from "./services/open_id.js";
 import { startSecondFactor, takeResetWords } from "./services/second_factor.js";
 import { setupSecondFactor } from "./services/setup_second_factor.js";
+import { startCollaboration } from "./services/collaboration/index.js";
 import { startSoftwareUpdateCheck } from "./services/software_update.js";
 import { RESOURCE_DIR } from "./services/resource_dir.js";
 import utils, { getResourceDir, isDev } from "./services/utils.js";
@@ -181,6 +182,7 @@ export default async function buildApp() {
         notifications.startNotifications();
         reminders.startReminders();
         startSoftwareUpdateCheck();
+        startCollaboration();
     });
 
     erase.startScheduledCleanup();

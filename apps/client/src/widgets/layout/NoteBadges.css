@@ -4,6 +4,7 @@
     --badge-read-only-background-color: #c8302c;
     --badge-office-preview-background-color: #566d87;
     --badge-share-background-color: #6b6b6b;
+    --badge-collaboration-background-color: #2f74b8;
     --badge-snippet-background-color: #6b6b6b;
     --badge-template-background-color: #ece0c0;
     --badge-template-text-color: #5a4a26;
@@ -18,6 +19,7 @@
     --badge-read-only-background-color: #af4340;
     --badge-office-preview-background-color: #3f5470;
     --badge-share-background-color: #4d4d4d;
+    --badge-collaboration-background-color: #2b5a8a;
     --badge-snippet-background-color: #4d4d4d;
     --badge-template-background-color: #7d6f52;
     --badge-template-text-color: white;
@@ -49,6 +51,7 @@
         &.read-only-badge {--color: var(--badge-read-only-background-color);}
         &.office-preview-badge {--color: var(--badge-office-preview-background-color);}
         &.share-badge {--color: var(--badge-share-background-color);}
+        &.collaboration-badge {--color: var(--badge-collaboration-background-color);}
         &.clipped-note-badge {--color: var(--badge-clipped-note-background-color);}
         &.doc-url-badge {--color: var(--badge-doc-url-background-color);}
         &.execute-badge {--color: var(--badge-execute-background-color);}

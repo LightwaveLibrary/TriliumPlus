@@ -31,6 +31,7 @@ import {
 } from "../react/hooks/note_context";
 import Icon from "../react/Icon";
 import { ActiveContentBadges } from "./ActiveContentBadges";
+import { CollaborationBadge } from "./CollaborationBadge";
 import { SnippetBadge } from "./SnippetBadge";
 
 export default function NoteBadges() {
@@ -39,6 +40,7 @@ export default function NoteBadges() {
             <SaveStatusBadge />
             <ReadOnlyBadge />
             <OfficePreviewBadge />
+            <CollaborationBadge />
             <ShareBadge />
             <ClippedNoteBadge />
             <ExecuteBadge />
@@ -58,7 +60,9 @@ export function ReadOnlyBadge() {
         return <Badge
             icon="bx bx-lock-alt"
             text={t("breadcrumb_badges.read_only_locked")}
-            tooltip={t("breadcrumb_badges.read_only_locked_description")}
+            tooltip={note?.isSharedForReading
+                ? t("collaboration.read-only-description")
+                : t("breadcrumb_badges.read_only_locked_description")}
             className="read-only-badge"
         />;
     } else if (temporarilyEditable) {

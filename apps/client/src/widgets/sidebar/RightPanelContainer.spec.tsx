@@ -436,7 +436,8 @@ describe("RightPanelContainer", () => {
     function fireEntitiesReloaded(optionNames: string[]) {
         const loadResults = {
             getOptionNames: () => optionNames,
-            isNoteReloaded: () => false
+            isNoteReloaded: () => false,
+            getAttributeRows: () => []
         } as unknown as LoadResults;
         for (const handler of eventHandlers.get("entitiesReloaded") ?? []) {
             handler({ loadResults });

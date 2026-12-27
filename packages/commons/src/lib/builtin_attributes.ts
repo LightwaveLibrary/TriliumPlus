@@ -1,3 +1,4 @@
+import { COLLABORATION_LABEL } from "./collaboration.js";
 import { type LabelType } from "./promoted_attribute_definition_parser.js";
 import { REMINDER_CLASSES } from "./reminders/classes.js";
 
@@ -163,6 +164,10 @@ const BUILTIN_ATTRIBUTES = [
     { type: "label", name: "excludeFromNoteMap", valueType: "boolean" },
     { type: "label", name: "excludeFromLlm", valueType: "boolean" },
     { type: "label", name: "bookmarkFolder", valueType: "boolean" },
+    // Set by the collaboration service on a note shared with other people: what the user may do.
+    { type: "label", name: COLLABORATION_LABEL, valueType: "select", selectOptions: [
+        "owner", "write", "read"
+    ] },
     // Where a click on the note's launch bar button opens it. Without the label, in the current tab.
     { type: "label", name: "bookmarkOpenMode", valueType: "select", selectOptions: [
         "currentTab", "newTab", "newSplit", "newWindow", "quickEdit"
