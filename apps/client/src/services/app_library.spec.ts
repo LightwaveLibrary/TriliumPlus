@@ -17,11 +17,16 @@ describe("the app library", () => {
         expect(parseLibraryIndex({ apps: [
             APP,
             { ...APP, id: "../evil" },
+            { ...APP, id: 7 },
             { ...APP, name: undefined },
+            { ...APP, description: undefined },
+            { ...APP, author: undefined },
             null,
+            { ...APP, id: "plain", scripts: "none", contact: "ann@example.org" },
             { ...APP, id: "other", scripts: "new-kind", reviewed: "yes", icon: "x\" onclick", contact: 5, file: "https://evil.example/a.zip" }
         ] })).toEqual([
             APP,
+            { ...APP, id: "plain", scripts: "none", contact: "ann@example.org", file: "apps/plain/app.zip" },
             { ...APP, id: "other", scripts: "backend", reviewed: false, icon: null, file: "apps/other/app.zip" }
         ]);
         expect(() => parseLibraryIndex({})).toThrow();
