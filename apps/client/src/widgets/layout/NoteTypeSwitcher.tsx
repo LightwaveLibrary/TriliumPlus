@@ -1,6 +1,7 @@
 import "./NoteTypeSwitcher.css";
 
 import type { MimeType, NoteType } from "@triliumnext/commons";
+import { ILLUSTRATION_MIME } from "@triliumnext/commons/src/lib/illustration.js";
 import { getCodeLanguageIcon, HANDWRITING_MIME, isDrawingNote } from "@triliumnext/commons/src/lib/notes.js";
 import {
     type Dispatch, type StateUpdater, useCallback, useEffect, useMemo, useState
@@ -26,13 +27,6 @@ import { useGetContextDataFrom, useNoteContext } from "../react/hooks/note_conte
 import { useNoteSavedData } from "../react/hooks/editor";
 import { WithLazyModule } from "../react/LazyComponent";
 import { onWheelHorizontalScroll } from "../widget_utils";
-
-/** The note types offered as a pill of their own, each a single click away. */
-const PINNED_NOTE_TYPES: { type: NoteType, mime?: string }[] = [
-    { type: "code", mime: MARKDOWN_NOTE_TYPE_MIME },
-    { type: "canvas" },
-    { type: "code", mime: HANDWRITING_MIME }
-];
 
 export default function NoteTypeSwitcher({ note }: { note?: FNote | null }) {
     const blob = useNoteSavedData(note?.noteId);
@@ -79,17 +73,14 @@ export function NoteTypeBadges({ noteId }: { noteId: string }) {
 
     return (
         <>
-            {PINNED_NOTE_TYPES.map(({ type, mime }) => {
-                const noteType = NOTE_TYPES.find((nt) => nt.type === type && (mime === undefined || nt.mime === mime));
-                return noteType && (
-                    <Badge
-                        key={`${type}-${mime}`}
-                        text={noteType.title}
-                        icon={`bx ${noteType.icon}`}
-                        onClick={() => switchNoteType(noteId, noteType.type, noteType.mime)}
-                    />
-                );
-            })}
+            {getPinnedNoteTypes().map(({ type, mime, title, icon }) => (
+                <Badge
+                    key={`${type}-${mime}`}
+                    text={title}
+                    icon={`bx ${icon}`}
+                    onClick={() => switchNoteType(noteId, type, mime)}
+                />
+            ))}
             <BadgeWithDropdown
                 text={t("note_types.code")}
                 icon="bx bx-code"
@@ -116,6 +107,22 @@ export function NoteTypeBadges({ noteId }: { noteId: string }) {
             />
         </>
     );
+}
+
+/**
+ * The note types offered as a pill of their own, each a single click away.
+ *
+ * A function, because `MARKDOWN_NOTE_TYPE_MIME` can still be undefined while this module loads: `note_types.ts` and
+ * this module end up in a circular import in the built client.
+ */
+function getPinnedNoteTypes() {
+    const pinned: { type: NoteType, mime: string }[] = [
+        { type: "code", mime: MARKDOWN_NOTE_TYPE_MIME },
+        { type: "canvas", mime: "application/json" },
+        { type: "code", mime: HANDWRITING_MIME },
+        { type: "code", mime: ILLUSTRATION_MIME }
+    ];
+    return pinned.flatMap(({ type, mime }) => NOTE_TYPES.filter((nt) => nt.type === type && nt.mime === mime));
 }
 
 /**
