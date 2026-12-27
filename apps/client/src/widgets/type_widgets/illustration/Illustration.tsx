@@ -21,7 +21,7 @@ import { attachPictures, getPreviewRow } from "./illustration_files";
 import { IMPORT_ACCEPT, type ImportedFile } from "./illustration_import";
 import { type IllustrationSettings, parseSettings } from "./illustration_settings";
 import IllustrationSurface, { type SurfaceState } from "./illustration_surface";
-import { ExportDialog, ImportDialog, SettingsDialog } from "./IllustrationDialogs";
+import { ExportDialog, ImportDialog, SettingsDialog, TutorialDialog } from "./IllustrationDialogs";
 import IllustrationPanel from "./IllustrationPanel";
 import { BrushSliders, IllustrationToolbar, SelectionBar, ToolRail, ViewControls } from "./IllustrationToolbar";
 import { loadPictures } from "./paint_engine";
@@ -29,7 +29,8 @@ import { loadPictures } from "./paint_engine";
 /** Why the note is shown without being saved. */
 type ContentProblem = "newer" | "unreadable";
 
-type OpenDialog = { kind: "import", file: File } | { kind: "export" } | { kind: "settings" };
+type OpenDialog = { kind: "import", file: File } | { kind: "export" } | { kind: "settings" }
+    | { kind: "tutorial" };
 
 /** The width of the note from which the panel is open at first, in CSS pixels. */
 const PANEL_WIDTH_THRESHOLD = 900;
@@ -194,6 +195,7 @@ export default function Illustration({ note, noteContext }: TypeWidgetProps) {
                                 onImport={() => fileInputRef.current?.click()}
                                 onExport={() => openDialog({ kind: "export" })}
                                 onSettings={() => openDialog({ kind: "settings" })}
+                                onTutorial={() => openDialog({ kind: "tutorial" })}
                             />
                             {isPanelShown && (
                                 <IllustrationPanel
@@ -264,6 +266,7 @@ export default function Illustration({ note, noteContext }: TypeWidgetProps) {
                     onClose={() => setDialog(undefined)}
                 />
             )}
+            {dialog?.kind === "tutorial" && <TutorialDialog onClose={() => setDialog(undefined)} />}
         </div>
     );
 }

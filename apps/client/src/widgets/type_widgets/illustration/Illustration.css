@@ -366,3 +366,11 @@
     opacity: 0;
     pointer-events: none;
 }
+
+.illustration-tutorial-dialog video {
+    display: block;
+    width: 100%;
+    max-height: 75vh;
+    aspect-ratio: 16 / 9;
+    border-radius: 8px;
+}

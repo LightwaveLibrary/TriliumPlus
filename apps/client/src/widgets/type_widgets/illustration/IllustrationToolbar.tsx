@@ -95,11 +95,13 @@ interface ToolbarProps extends ControlProps {
     onImport(): void;
     onExport(): void;
     onSettings(): void;
+    onTutorial(): void;
 }
 
 /** Undo, the panel and the menu, at the top of the page. */
 export function IllustrationToolbar({
-    surface, state, settings, onSettingsChange, isPanelShown, onPanelToggle, onImport, onExport, onSettings
+    surface, state, settings, onSettingsChange, isPanelShown, onPanelToggle, onImport, onExport, onSettings,
+    onTutorial
 }: ToolbarProps) {
     return (
         <OverlayControlGroup className="illustration-toolbar" titlePosition="bottom">
@@ -145,6 +147,7 @@ export function IllustrationToolbar({
                     onChange={(guides) => onSettingsChange({ guides })}
                 />
                 <FormListItem icon="bx bx-cog" onClick={onSettings}>{t("illustration.settings")}</FormListItem>
+                <FormListItem icon="bx bx-play-circle" onClick={onTutorial}>{t("illustration.tutorial")}</FormListItem>
             </OverlayControlDropdown>
         </OverlayControlGroup>
     );
