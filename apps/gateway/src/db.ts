@@ -21,6 +21,8 @@ export interface User {
     last_active_at: number | null;
     /** 1 when others can find the person to invite them to a note, 0 when they chose not to be listed. */
     is_listed: 0 | 1;
+    /** 1 when the person gets an email about what others changed in shared notes. */
+    is_emailed_changes: 0 | 1;
 }
 
 export interface UserActivity {
@@ -103,7 +105,8 @@ CREATE TABLE IF NOT EXISTS users (
     created_at INTEGER NOT NULL,
     last_login_at INTEGER,
     last_active_at INTEGER,
-    is_listed INTEGER NOT NULL DEFAULT 1 CHECK (is_listed IN (0, 1))
+    is_listed INTEGER NOT NULL DEFAULT 1 CHECK (is_listed IN (0, 1)),
+    is_emailed_changes INTEGER NOT NULL DEFAULT 1 CHECK (is_emailed_changes IN (0, 1))
 );
 CREATE TABLE IF NOT EXISTS sessions (
     id_hash TEXT PRIMARY KEY,
@@ -265,6 +268,10 @@ export class GatewayDb {
 
     setUserListed(id: number, isListed: boolean) {
         this.db.prepare("UPDATE users SET is_listed = ? WHERE id = ?").run(isListed ? 1 : 0, id);
+    }
+
+    setEmailedChanges(id: number, isEmailed: boolean) {
+        this.db.prepare("UPDATE users SET is_emailed_changes = ? WHERE id = ?").run(isEmailed ? 1 : 0, id);
     }
 
     setPasswordHash(id: number, hash: string) {

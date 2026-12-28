@@ -47,6 +47,11 @@ browser ──> gateway (:8080) ──> Trilium for user 1 (127.0.0.1, random po
   on 127.0.0.1 that only running instances have a token for (`src/collaboration_server.ts`). The shared
   state and the comments are in `DATA_DIR/collaboration.db`. Changes made by someone whose Trilium is stopped, or
   waiting for them, are exchanged when it next starts.
+- **Notices about changes:** when others change a shared note, a person gets an email and a notification on the
+  bell of Trilium, each at most once an hour and with every note that changed since the last one
+  (`src/change_notices.ts`). The first change waits 5 minutes, so that the notice covers the whole edit. People
+  turn the emails off on their account page (`users.is_emailed_changes`) and the bell in Trilium's notification
+  settings. Without an email server, only the bell tells of changes.
 - **Deleting a user** moves their folder to `data/deleted/` instead of erasing it.
 
 - **Two-step sign-in:** after the password, people confirm with an authenticator app (TOTP, reusing

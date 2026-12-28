@@ -210,6 +210,8 @@ function CustomSoundSection({ isSet, onChange }: {
 function CategorySettings() {
     const [ disabledCategories, setDisabledCategories ] = useDisabledCategories();
     const [ checkForUpdates, setCheckForUpdates ] = useTriliumOptionBool("checkForUpdates");
+    const [ isCollaborationOn, setIsCollaborationOn ] =
+        useTriliumOptionBool("collaborationNotificationsEnabled");
 
     return (
         <Card
@@ -228,6 +230,17 @@ function CategorySettings() {
                     />
                 </OptionCardSection>
             ))}
+            {glob.isCollaborationAvailable && (
+                <OptionCardSection
+                    name="collaboration-notifications"
+                    label={t("notification_settings.collaboration")}
+                    description={t("notification_settings.collaboration_description")}
+                >
+                    <FormToggle
+                        currentValue={isCollaborationOn} onChange={setIsCollaborationOn}
+                    />
+                </OptionCardSection>
+            )}
             {!glob.updateCheckDisabled && (
                 <OptionCardSection
                     name="check-for-updates"

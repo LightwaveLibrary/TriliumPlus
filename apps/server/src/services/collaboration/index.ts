@@ -4,6 +4,7 @@ import type {
 import { becca, type BNote, cls, events, getLog, getSql, utils, ws } from "@triliumnext/core";
 import { t } from "i18next";
 
+import { notifyOfChanges } from "./change_notice.js";
 import { HubClient, HubError, type HubShare, type HubState } from "./hub_client.js";
 import { forgetShare, markerId, markRoot, syncShare } from "./share_sync.js";
 import { isShareableNoteId, isShareableNoteType } from "./snapshot.js";
@@ -152,6 +153,8 @@ export class CollaborationService {
                     version = next;
                     await this.sync();
                     ws.sendMessageToAllClients({ type: "collaboration-changed" });
+                    // After the sync, so that the notes to open are here.
+                    await this.tellOfChanges();
                 }
             } catch (e) {
                 if (!signal.aborted) {
@@ -159,6 +162,15 @@ export class CollaborationService {
                     await new Promise((resolve) => setTimeout(resolve, RETRY_MS));
                 }
             }
+        }
+    }
+
+    /** A failure must not hold up the notes themselves, so it is only logged. */
+    private async tellOfChanges() {
+        try {
+            notifyOfChanges(await this.hub.takeChangesToTell());
+        } catch (e) {
+            logFailure("could not tell of the changes of others", e);
         }
     }
 

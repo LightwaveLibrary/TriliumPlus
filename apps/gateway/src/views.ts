@@ -165,7 +165,12 @@ export function accountPage(me: PageUser, sessions: Session[], currentHash: stri
                 <label class="check"><input type="checkbox" name="listed" value="1"${me.user.is_listed ? " checked" : ""}> Show me in the list of people to share notes with</label>
                 <p class="muted">When this is off, nobody can send you new invitations. Notes you already share, and invitations you already have, stay as they are.</p>
                 <div class="actions"><button type="submit">Save</button></div>
-            </form></div>
+            </form>
+            ${mfa.emailReady ? `<form method="post" action="/plus/account/change-emails">${csrfField(me.csrf)}
+                <label class="check"><input type="checkbox" name="emailed" value="1"${me.user.is_emailed_changes ? " checked" : ""}> Email me when others change notes I share</label>
+                <p class="muted">At most one email an hour, with every note that changed. The bell in Trilium has its own switch, in the notification settings.</p>
+                <div class="actions"><button type="submit">Save</button></div>
+            </form>` : ""}</div>
         ${accountMfaSection(me, mfa)}
         <div class="card"><h2>Change password</h2>
             <form method="post" action="/plus/account/password">${csrfField(me.csrf)}

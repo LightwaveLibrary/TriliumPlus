@@ -94,6 +94,8 @@ _Notification categories_ lets you turn off whole groups of notifications: _Gene
 > [!WARNING]
 > _Security_ holds Trilium's security notices, such as a warning about wrong codes for the second factor or about a notification channel with a new destination. Turning it off drops these notices.
 
+_Changes to shared notes_ is displayed only in TriliumPlus. It tells you at most once an hour what others changed in the notes you share, as described in <a class="reference-link" href="../Advanced%20Usage/Collaborating%20with%20other%20people.md">Collaborating with other people</a>. These notifications belong to _General_, so turning that category off drops them too.
+
 _Software updates_, at the end of the card, makes Trilium check GitHub for a new version every few hours. When one is out, a card at the top of the list announces it, with _See release notes_ and _Skip this version_. A skipped version isn't announced again on any device, but the next one is. Each device compares the new version with its own, so the card shows only where an older version runs. The web version and the Android app don't check for updates. TriliumPlus doesn't check either, and leaves the switch out, because its administrator installs the updates.
 
 ### Reminders

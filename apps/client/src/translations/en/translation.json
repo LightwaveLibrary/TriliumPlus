@@ -6122,6 +6122,8 @@
       "security": "Security",
       "softwareUpdate": "Software updates"
     },
+    "collaboration": "Changes to shared notes",
+    "collaboration_description": "Tells you at most once an hour what others changed in the notes you share. This needs the General category. The emails have their own switch, under Account and security.",
     "test_sound": "Test notification alert sound",
     "reminders_title": "Reminders",
     "reminder_time_zone": "Time zone",
