@@ -26,7 +26,7 @@ describe("HubClient", () => {
     afterAll(() => new Promise((resolve) => server.close(resolve)));
 
     it("sends each request with the token of the instance", async () => {
-        answer = { status: 200, body: JSON.stringify({ missing: [ "a" ], comments: [], seq: 3 }) };
+        answer = { status: 200, body: JSON.stringify({ missing: [ "a" ], comments: [], seq: 3, changes: [] }) };
         await hub.getState();
         await hub.createShare("note1", "Title", { members: [ { id: 2, role: "read" } ] });
         await hub.updateAccess("s", { members: [] });
@@ -38,6 +38,7 @@ describe("HubClient", () => {
         await hub.getComments("s", "note1");
         await hub.addComment("s", "note1", "Hello");
         await hub.deleteComment("s", "c1");
+        expect(await hub.takeChangesToTell()).toEqual([]);
         await hub.leaveShare("s");
         await hub.deleteShare("s");
 
@@ -54,6 +55,7 @@ describe("HubClient", () => {
             "GET /shares/s/notes/note1/comments",
             `POST /shares/s/notes/note1/comments {"text":"Hello"}`,
             "DELETE /shares/s/comments/c1",
+            "POST /changes-notice",
             "POST /shares/s/leave",
             "DELETE /shares/s"
         ]);
