@@ -786,6 +786,18 @@
     "revision-theirs": "Version by another person, replaced by a newer one",
     "unavailable": "Collaboration can't be reached right now. Try again in a moment.",
     "not-shareable": "This note can't be opened for collaboration.",
-    "not-shared": "This note isn't shared."
+    "not-shared": "This note isn't shared.",
+    "notes-changed_one": "{{count}} shared note changed",
+    "notes-changed_other": "{{count}} shared notes changed",
+    "change-of-note": "{{title}}: {{change}}",
+    "change-in-folder": "{{change}} in {{folder}}",
+    "more-changes_one": "And {{count}} more",
+    "more-changes_other": "And {{count}} more",
+    "added": "Added",
+    "added-by": "Added by {{people}}",
+    "changed": "Changed",
+    "changed-by": "Changed by {{people}}",
+    "deleted": "Deleted",
+    "deleted-by": "Deleted by {{people}}"
   }
 }

@@ -56,7 +56,7 @@ describe("upgrading a database", () => {
         const gateway = new GatewayDb(dataDir);
         expect(gateway.getUser(7)).toEqual({
             id: 7, email: "ana@example.org", name: "Ana", role: "owner", status: "active", password_hash: "hash",
-            created_at: 1000, last_login_at: 2000, last_active_at: null, is_listed: 1
+            created_at: 1000, last_login_at: 2000, last_active_at: null, is_listed: 1, is_emailed_changes: 1
         });
         expect(gateway.listSessions(7)).toMatchObject([ { id_hash: "s1", csrf: "c", stage: "full", mfa_failures: 0 } ]);
         // The new columns keep their checks.

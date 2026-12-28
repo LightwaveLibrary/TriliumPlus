@@ -2,6 +2,7 @@ import express, { type NextFunction, type Request, type Response } from "express
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 
+import type { ChangeNotices } from "./change_notices.ts";
 import { type Access, type Change, CollaborationError, type CollaborationStore, type Member, type PeopleDirectory, type ShareView } from "./collaboration.ts";
 import { hashToken, newToken } from "./db.ts";
 
@@ -14,6 +15,7 @@ type Req = Request<Record<string, string>> & { userId?: number };
 export interface CollaborationServerOptions {
     store: CollaborationStore;
     people: PeopleDirectory;
+    notices: ChangeNotices;
     /** Records who shared what with whom, without the title of the note. */
     audit(action: string, userId: number, detail: string): void;
     /** Sends each new person the link to their invitation. Resolves to whether the emails went out. */
@@ -64,7 +66,7 @@ export class CollaborationServer {
     }
 
     private buildApp() {
-        const { store, people, audit, invite, invitationUrl } = this.options;
+        const { store, people, notices, audit, invite, invitationUrl } = this.options;
         const app = express();
         app.disable("x-powered-by");
 
@@ -92,6 +94,10 @@ export class CollaborationServer {
             res.once("close", () => gone.abort());
             const version = await store.waitForChange(user(req), Number(req.query.version), WAIT_MS, gone.signal);
             if (!res.destroyed) res.json({ version });
+        });
+
+        app.post("/changes-notice", (req: Req, res) => {
+            res.json({ changes: notices.takeForBell(user(req)) });
         });
 
         app.post("/shares", json, async (req: Req, res) => {

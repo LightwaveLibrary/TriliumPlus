@@ -1,8 +1,8 @@
 import type { CollaborationRole, NoteType } from "@triliumnext/commons";
-import { becca, BNote, cls, getLog, note_service, sql_init, ws } from "@triliumnext/core";
+import { becca, BNote, cls, getLog, note_service, notifications, options, sql_init, ws } from "@triliumnext/core";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { type Change, type HubClient, HubError, type HubShare } from "./hub_client.js";
+import { type Change, type HubClient, HubError, type HubShare, type NoteChange } from "./hub_client.js";
 import {
     CollaborationService, getCollaboration, isCollaborationAvailable, startCollaboration
 } from "./index.js";
@@ -24,6 +24,8 @@ class FakeHub {
     /** Runs before the next push arrives, as another person who is faster. */
     beforePush: (() => void) | undefined;
     pushes = 0;
+    /** What the gateway has to tell of, which it gives once. */
+    toTell: NoteChange[] = [];
 
     addShare(id: string, rootNoteId: string, role: CollaborationRole) {
         const share: HubShare = {
@@ -68,6 +70,9 @@ class FakeHub {
     }
     async createShare(rootNoteId: string) {
         return { share: this.addShare("s1", rootNoteId, "owner"), isEmailed: true, invitationUrl: "http://x" };
+    }
+    async takeChangesToTell() {
+        return this.toTell.splice(0);
     }
     updateAccess = vi.fn(async () => ({ share: this.shares[0] }));
     addComment = vi.fn(async () => []);
@@ -733,6 +738,62 @@ describe("collaboration", () => {
         send.mockClear();
         await other.sync();
         expect(send).not.toHaveBeenCalled();
+    });
+
+    it("shows one notification about what others changed, unless that is off", async () => {
+        const { folderId, childId } = await join("write");
+        const list = () => cls.init(() => notifications.getNotificationService().list())
+            .filter(({ producer }) => producer === "trilium:collaboration");
+        /** Starts a service, which asks for the changes at once, and returns its notification. */
+        const tell = async (...changes: Partial<NoteChange>[]) => {
+            for (const { id } of list()) {
+                cls.init(() => notifications.getNotificationService().dismissById(id));
+            }
+            hub.toTell = changes.map((change) => ({
+                noteId: childId, title: "Plan", kind: "changed", authors: [ "Other" ],
+                rootNoteId: folderId, rootTitle: "R&D / Project", ...change
+            }));
+            const other = new CollaborationService(hub as unknown as HubClient);
+            other.start();
+            await vi.waitFor(() => expect(hub.toTell).toEqual([]));
+            await other.stop();
+            expect(list().length).toBeLessThanOrEqual(1);
+            return list().at(0);
+        };
+
+        expect(await tell({ title: "Plan\t\n<b>" })).toMatchObject({
+            title: "Plan <b>", description: "Changed by Other in R&D / Project", noteId: childId
+        });
+        expect(await tell({ noteId: folderId, title: "Project", authors: [] })).toMatchObject({
+            title: "Project", description: "Changed", noteId: folderId
+        });
+        // A deleted note can't be opened, so its folder is.
+        expect(await tell({ noteId: "gone1234", kind: "deleted" })).toMatchObject({
+            description: "Deleted by Other in R&D / Project", noteId: folderId
+        });
+        const unknown = await tell({ noteId: "notHere1", kind: "added" });
+        expect(unknown).toMatchObject({ title: "Plan" });
+        expect(unknown?.sensitive).toBeFalsy();
+
+        const many = await tell(...Array.from({ length: 12 }, (_, i) => ({ title: `Note ${i}` })));
+        expect(many).toMatchObject({ title: "12 shared notes changed", noteId: folderId });
+        expect(many?.description?.split("\n")).toHaveLength(11);
+        expect(many?.description).toMatch(/^Note 0: Changed by Other\n[^]*And 2 more$/);
+        expect((await tell({}, { rootNoteId: "another1" }))?.noteId).toBeUndefined();
+
+        cls.init(() => options.setOption("collaborationNotificationsEnabled", "false"));
+        try {
+            expect(await tell({})).toBeUndefined();
+        } finally {
+            cls.init(() => options.setOption("collaborationNotificationsEnabled", "true"));
+        }
+
+        const logged = vi.spyOn(getLog(), "error").mockImplementation(() => undefined);
+        vi.spyOn(hub, "takeChangesToTell").mockRejectedValue(new Error("no answer"));
+        const failing = new CollaborationService(hub as unknown as HubClient);
+        failing.start();
+        await vi.waitFor(() => expect(logged.mock.calls.join()).toContain("no answer"));
+        await failing.stop();
     });
 
     it("starts once behind a gateway, and asks again after it did not answer", async () => {

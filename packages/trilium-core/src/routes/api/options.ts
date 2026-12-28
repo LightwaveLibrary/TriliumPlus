@@ -112,6 +112,7 @@ const ALLOWED_OPTIONS = new Set<OptionNames>([
     "downloadImagesAutomatically",
     "highlightsList",
     "checkForUpdates",
+    "collaborationNotificationsEnabled",
     "skippedSoftwareUpdateVersion",
     "disableTray",
     "closeToTray",

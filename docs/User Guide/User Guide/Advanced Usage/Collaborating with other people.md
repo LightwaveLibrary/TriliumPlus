@@ -34,6 +34,20 @@ After accepting, the note or folder appears in blue at the top level of the pers
 *   The notes display a _Shared with people_ badge next to their title. It opens the comments and the list of people.
 *   When two people change the same note at the same time, the version saved last is kept. The other one is not lost: it can be found in the <a class="reference-link" href="../Basic%20Concepts%20and%20Features/Notes/Note%20Revisions.md">Note Revisions</a>.
 
+## Being told of changes
+
+When others add, change or delete shared notes, each person is told in two ways:
+
+*   A notification on the bell, described in <a class="reference-link" href="../Basic%20Concepts%20and%20Features/Notifications.md">Notifications</a>. Clicking it opens the note, or the shared folder when several notes in it changed.
+*   An email, if an email server is set up.
+
+Both list every note that changed and who changed it. There is at most one notification and one email an hour: what changes in the meantime is in the next one. The first change is told after about five minutes, so that it covers the whole edit. Nobody is told of their own changes, and new comments are not included.
+
+To turn them off:
+
+*   For the bell, open the _Notifications_ page of the settings and turn off _Changes to shared notes_.
+*   For the emails, open _Account and security_ from the main menu, untick _Email me when others change notes I share_ and press _Save_.
+
 ## Comments
 
 <figure class="image image-style-align-center"><img style="aspect-ratio:1280/430;" src="1_Collaborating with other people_image.png" width="1280" height="430"></figure>

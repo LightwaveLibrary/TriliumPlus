@@ -18,6 +18,18 @@ export interface HubShare extends CollaborationShare {
     seq: number;
 }
 
+/** A shared note that other people changed since the last notice. */
+export interface NoteChange {
+    noteId: string;
+    title: string;
+    kind: "added" | "changed" | "deleted";
+    /** The names of the people who did it, which is empty when their accounts are gone. */
+    authors: string[];
+    /** The note or folder that was shared, which can be the note itself. */
+    rootNoteId: string;
+    rootTitle: string;
+}
+
 export interface HubState {
     version: number;
     userId: number;
@@ -48,6 +60,12 @@ export class HubClient {
     /** Resolves when something changed since `version`, or after a while without a change. */
     waitForChange(version: number, signal: AbortSignal) {
         return this.json<{ version: number }>("GET", `/wait?version=${version}`, undefined, signal);
+    }
+
+    /** What to tell the user of now. The gateway gives each change once, and at most once an hour. */
+    async takeChangesToTell() {
+        const { changes } = await this.json<{ changes: NoteChange[] }>("POST", "/changes-notice");
+        return changes;
     }
 
     createShare(rootNoteId: string, title: string, { members }: CollaborationAccessRequest) {

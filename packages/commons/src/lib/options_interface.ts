@@ -310,6 +310,8 @@ export interface OptionDefinitions extends KeyboardShortcutsOptions<KeyboardActi
     imagePngHandling: ImagePngHandling;
     downloadImagesAutomatically: boolean;
     checkForUpdates: boolean;
+    /** Whether a notification tells what others changed in shared notes, behind a TriliumPlus gateway. */
+    collaborationNotificationsEnabled: boolean;
     /** The release whose notice the user skipped, or an empty string. */
     skippedSoftwareUpdateVersion: string;
     disableTray: boolean;

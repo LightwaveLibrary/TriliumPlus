@@ -66,6 +66,27 @@ export interface Comment {
     canDelete: boolean;
 }
 
+/** How a person hears of what others changed. Each way keeps track by itself of what it told. */
+export type NoticeChannel = "email" | "bell";
+
+/** A shared note that others changed since the last notice to a person. */
+export interface NoteChange {
+    noteId: string;
+    title: string;
+    kind: "added" | "changed" | "deleted";
+    /** The names of the people who did it, without the accounts that are gone. */
+    authors: string[];
+    /** The note or folder that was shared, which can be the note itself. */
+    rootNoteId: string;
+    rootTitle: string;
+}
+
+/** What a notice has to tell, and the step of each share that it reaches. */
+export interface PendingChanges {
+    changes: NoteChange[];
+    reached: Map<string, number>;
+}
+
 /** Whom the owner wants in the share, and what each of them may do. */
 export type Access = { id: number; role: AccessRole }[];
 
@@ -84,6 +105,15 @@ interface ShareRow {
     owner_id: number;
     title: string;
     seq: number;
+}
+
+interface EditRow {
+    note_id: string;
+    author_id: number;
+    added_seq: number;
+    deleted: number;
+    title: string;
+    note_title: string | null;
 }
 
 interface CommentRow {
@@ -142,6 +172,30 @@ CREATE TABLE IF NOT EXISTS comments (
     created_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS comments_note ON comments(share_id, note_id, created_at);
+CREATE TABLE IF NOT EXISTS note_edits (
+    share_id TEXT NOT NULL REFERENCES shares(id) ON DELETE CASCADE,
+    note_id TEXT NOT NULL,
+    author_id INTEGER NOT NULL,
+    seq INTEGER NOT NULL,
+    added_seq INTEGER NOT NULL,
+    deleted INTEGER NOT NULL,
+    title TEXT NOT NULL,
+    PRIMARY KEY (share_id, note_id, author_id)
+);
+CREATE INDEX IF NOT EXISTS note_edits_seq ON note_edits(share_id, seq);
+CREATE TABLE IF NOT EXISTS noticed_shares (
+    share_id TEXT NOT NULL REFERENCES shares(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL,
+    channel TEXT NOT NULL,
+    seq INTEGER NOT NULL,
+    PRIMARY KEY (share_id, user_id, channel)
+);
+CREATE TABLE IF NOT EXISTS notices (
+    user_id INTEGER NOT NULL,
+    channel TEXT NOT NULL,
+    sent_at INTEGER NOT NULL,
+    PRIMARY KEY (user_id, channel)
+);
 `;
 
 const NOTE_ID = /^[A-Za-z0-9][A-Za-z0-9_]{3,63}$/;
@@ -264,6 +318,8 @@ export class CollaborationStore {
         const { changes } = accept
             ? this.db.prepare("UPDATE members SET accepted_at = ? WHERE share_id = ? AND user_id = ? AND accepted_at IS NULL").run(Date.now(), shareId, userId)
             : this.db.prepare("DELETE FROM members WHERE share_id = ? AND user_id = ? AND accepted_at IS NULL").run(shareId, userId);
+        // What happened before they came is no news.
+        if (changes && accept) for (const channel of [ "email", "bell" ] as const) this.writeNoticed(userId, channel, new Map([ [ shareId, row.seq ] ]));
         if (changes) this.notifyUsers(audience);
         return changes > 0;
     }
@@ -299,6 +355,8 @@ export class CollaborationStore {
             const current = (this.db.prepare("SELECT seq FROM shares WHERE id = ?").get(shareId) as { seq: number }).seq;
             if (current !== baseSeq) throw new CollaborationError(409, "Someone else changed this share first.");
             if (!changes.length) return current;
+            // The first push brings what the owner had already, which the invitation told of.
+            if (current > 0) this.recordEdits(userId, shareId, current + 1, changes);
             const hasContent = this.db.prepare("SELECT 1 FROM contents WHERE share_id = ? AND content_id = ?");
             const upsert = this.db.prepare(`INSERT INTO entities (share_id, key, seq, deleted, data, content_id, modified) VALUES (?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(share_id, key) DO UPDATE SET seq = excluded.seq, deleted = excluded.deleted, data = excluded.data,
@@ -321,6 +379,57 @@ export class CollaborationStore {
         }).immediate();
         if (changes.length) this.notifyShare(shareId, userId);
         return { seq };
+    }
+
+    /** What others changed in the shares of a person since the last notice through `channel`. */
+    pendingChanges(userId: number, channel: NoticeChannel): PendingChanges {
+        const people = this.activePeople();
+        const changes: NoteChange[] = [];
+        const reached = new Map<string, number>();
+        for (const { id, rootNoteId, title: rootTitle, seq } of this.listShares(userId)) {
+            const noticed = this.db.prepare("SELECT seq FROM noticed_shares WHERE share_id = ? AND user_id = ? AND channel = ?").get(id, userId, channel) as { seq: number } | undefined;
+            const since = noticed?.seq ?? 0;
+            if (since >= seq) continue;
+            reached.set(id, seq);
+            // Only the edits that led to how the note is now: a deleted note tells who deleted it.
+            const rows = this.db.prepare(`SELECT note_edits.*, json_extract(entities.data, '$.title') AS note_title FROM note_edits
+                JOIN entities ON entities.share_id = note_edits.share_id AND entities.key = 'note:' || note_edits.note_id AND entities.deleted = note_edits.deleted
+                WHERE note_edits.share_id = ? AND note_edits.seq > ? AND author_id != ? ORDER BY note_edits.seq, note_edits.rowid`).all(id, since, userId) as EditRow[];
+            const byNote = new Map<string, NoteChange>();
+            for (const row of rows) {
+                const change = byNote.get(row.note_id) ?? {
+                    noteId: row.note_id, title: row.note_title ?? row.title, kind: row.deleted ? "deleted" : "changed", authors: [], rootNoteId, rootTitle
+                };
+                if (!row.deleted && row.added_seq > since) change.kind = "added";
+                const name = people.get(row.author_id)?.name;
+                if (name) change.authors.push(name);
+                byNote.set(row.note_id, change);
+            }
+            changes.push(...byNote.values());
+        }
+        return { changes, reached };
+    }
+
+    /** Remembers what a person was told of. `sentAt` is `null` when the changes were passed over without a notice. */
+    markNoticed(userId: number, channel: NoticeChannel, reached: PendingChanges["reached"], sentAt: number | null) {
+        this.db.transaction(() => {
+            this.writeNoticed(userId, channel, reached);
+            if (sentAt !== null) {
+                this.db.prepare("INSERT INTO notices (user_id, channel, sent_at) VALUES (?, ?, ?) ON CONFLICT(user_id, channel) DO UPDATE SET sent_at = excluded.sent_at")
+                    .run(userId, channel, sentAt);
+            }
+        })();
+    }
+
+    /** When the last notice through `channel` went to the person, or 0. */
+    lastNoticeAt(userId: number, channel: NoticeChannel): number {
+        const row = this.db.prepare("SELECT sent_at FROM notices WHERE user_id = ? AND channel = ?").get(userId, channel) as { sent_at: number } | undefined;
+        return row?.sent_at ?? 0;
+    }
+
+    /** Has the Trilium of a person ask for news. */
+    wakeUser(userId: number) {
+        this.notifyUsers([ userId ]);
     }
 
     /** The contents of `ids` that the share doesn't hold, which the sender uploads before its push. */
@@ -395,6 +504,8 @@ export class CollaborationStore {
             const joined = this.db.prepare("SELECT shares.* FROM shares JOIN members ON members.share_id = shares.id WHERE members.user_id = ?").all(userId) as ShareRow[];
             for (const row of joined) audiences.add(row.owner_id);
             this.db.prepare("DELETE FROM members WHERE user_id = ?").run(userId);
+            this.db.prepare("DELETE FROM noticed_shares WHERE user_id = ?").run(userId);
+            this.db.prepare("DELETE FROM notices WHERE user_id = ?").run(userId);
             for (const row of this.db.prepare("SELECT * FROM shares WHERE owner_id = ?").all(userId) as ShareRow[]) {
                 for (const id of this.audience(row)) audiences.add(id);
                 const writers = (this.db.prepare("SELECT user_id FROM members WHERE share_id = ? AND role = 'write' AND accepted_at IS NOT NULL ORDER BY accepted_at").all(row.id) as { user_id: number }[])
@@ -432,6 +543,44 @@ export class CollaborationStore {
             signal?.addEventListener("abort", entry.wake);
             this.waiting.add(entry);
         });
+    }
+
+    /** Notes which notes a push changes, and who did it. Runs before the entities are written, to compare with them. */
+    private recordEdits(userId: number, shareId: string, seq: number, changes: Change[]) {
+        const stored = this.db.prepare("SELECT data, content_id, deleted FROM entities WHERE share_id = ? AND key = ?");
+        const edits = new Map<string, { kind: NoteChange["kind"]; title: string }>();
+        for (const change of changes) {
+            const kind = change.key.slice(0, change.key.indexOf(":")), id = change.key.slice(kind.length + 1);
+            const row = stored.get(shareId, change.key) as { data: string | null; content_id: string | null; deleted: number } | undefined;
+            const before = row?.deleted ? undefined : row;
+            const previous = before?.data ? JSON.parse(before.data) as Record<string, unknown> : null;
+            if (kind === "note") {
+                if (change.deleted && !before) continue;
+                if (before && !change.deleted && before.data === JSON.stringify(change.data)) continue;
+                const title = change.data?.title ?? previous?.title;
+                edits.set(id, { kind: change.deleted ? "deleted" : before ? "changed" : "added", title: typeof title === "string" ? title.slice(0, 300) : "" });
+                continue;
+            }
+            // Trilium itself deletes attachments that a note no longer uses, and the order of notes is no change of a note.
+            if (kind === "branch" || (change.deleted && kind !== "attribute")) continue;
+            if (before && !change.deleted && before.data === JSON.stringify(change.data) && before.content_id === change.contentId) continue;
+            const data = change.data ?? previous;
+            const noteId = kind === "content" ? id : kind === "attribute" ? data?.noteId : data?.ownerId;
+            if (typeof noteId === "string" && !edits.has(noteId)) edits.set(noteId, { kind: "changed", title: "" });
+        }
+        const write = this.db.prepare(`INSERT INTO note_edits (share_id, note_id, author_id, seq, added_seq, deleted, title) VALUES (@shareId, @noteId, @userId, @seq, @addedSeq, @deleted, @title)
+            ON CONFLICT(share_id, note_id, author_id) DO UPDATE SET seq = excluded.seq,
+                added_seq = CASE @kind WHEN 'added' THEN excluded.added_seq ELSE added_seq END,
+                deleted = CASE @kind WHEN 'changed' THEN deleted ELSE excluded.deleted END,
+                title = CASE excluded.title WHEN '' THEN title ELSE excluded.title END`);
+        for (const [ noteId, { kind, title } ] of edits) {
+            write.run({ shareId, noteId, userId, seq, title, kind, addedSeq: kind === "added" ? seq : 0, deleted: kind === "deleted" ? 1 : 0 });
+        }
+    }
+
+    private writeNoticed(userId: number, channel: NoticeChannel, reached: PendingChanges["reached"]) {
+        const write = this.db.prepare("INSERT INTO noticed_shares (share_id, user_id, channel, seq) VALUES (?, ?, ?, ?) ON CONFLICT(share_id, user_id, channel) DO UPDATE SET seq = excluded.seq");
+        for (const [ shareId, seq ] of reached) write.run(shareId, userId, channel, seq);
     }
 
     private activePeople(): Map<number, Person> {

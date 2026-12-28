@@ -3,10 +3,11 @@ import type net from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createGateway, type Gateway } from "../src/app.ts";
-import type { Change, Comment, Person, ShareView } from "../src/collaboration.ts";
+import { describeChanges } from "../src/change_notices.ts";
+import type { Change, Comment, NoteChange, Person, ShareView } from "../src/collaboration.ts";
 import { loadConfig } from "../src/config.ts";
 import type { User } from "../src/db.ts";
 import type { MailMessage } from "../src/mailer.ts";
@@ -23,13 +24,17 @@ let sent: MailMessage[];
 let ana: User;
 let ben: User;
 let cleo: User;
+/** Added to the clock of the notices about changes. */
+let elapsed: number;
 
 beforeEach(async () => {
     dataDir = mkdtempSync(path.join(tmpdir(), "tplus-collab-"));
     sent = [];
+    elapsed = 0;
     gateway = createGateway(loadConfig({ DATA_DIR: dataDir, TRILIUM_SERVER_MAIN: FAKE_TRILIUM, INSTANCE_START_TIMEOUT: "20" }), {
         env: { MFA_POLICY: "optional", SMTP_HOST: "mail.example.org", SMTP_FROM: "notes@example.org" },
-        sendMail: async (_settings, message) => { sent.push(message); }
+        sendMail: async (_settings, message) => { sent.push(message); },
+        now: () => Date.now() + elapsed
     });
     await new Promise<void>((resolve) => gateway.server.listen(0, "127.0.0.1", resolve));
     base = `http://127.0.0.1:${(gateway.server.address() as net.AddressInfo).port}`;
@@ -205,6 +210,137 @@ describe("collaboration", () => {
         await client.submit("/plus/account", "/plus/account/listing", { listed: "1" });
         expect(await listed()).toEqual([ "Ana", "Ben", "Cleo" ]);
         expect((await asAna("POST", "/shares", invitation)).status).toBe(200);
+    });
+
+    /** Ana shares a folder with Ben and Cleo, and all of them see what it holds. */
+    async function startProject() {
+        const store = gateway.collaboration;
+        const { share } = store.createShare(ana.id, "projectX1234", "Project", [ { id: ben.id, role: "write" }, { id: cleo.id, role: "read" } ]);
+        for (const { id } of [ ben, cleo ]) store.answerInvitation(id, share.id, true);
+        store.push(ana.id, share.id, 0, [ note("projectX1234", "Project"), note("plan12345678", "Plan") ]);
+        let seq = 1;
+        const push = (user: User, ...changes: Change[]) => { ({ seq } = store.push(user.id, share.id, seq, changes)); };
+        const check = async (minutes: number) => {
+            sent.length = 0;
+            elapsed += minutes * 60_000;
+            await gateway.notices.check();
+            return sent.map(({ to }) => to);
+        };
+        return { store, share, push, check };
+    }
+
+    it("emails what others changed, at most once an hour and all of it", async () => {
+        const { push, check } = await startProject();
+        // The notes that the share began with are no news.
+        await check(0);
+        expect(await check(10)).toEqual([]);
+
+        push(ana, note("plan12345678", "Plan B"));
+        expect(await check(0)).toEqual([]);
+        expect(await check(4)).toEqual([]);
+        expect(await check(1)).toEqual([ "ben@example.org", "cleo@example.org" ]);
+        expect(sent[0]).toMatchObject({ subject: 'TriliumPlus: "Plan B" was changed' });
+        expect(sent[0].text).toContain('In "Project":\n- "Plan B" was changed by Ana');
+        expect(await check(90)).toEqual([]);
+
+        push(ana, note("plan12345678", "Plan C"));
+        await check(0);
+        expect(await check(5)).toHaveLength(2);
+        // Within the hour, everything waits for the next email.
+        push(ana, note("plan12345678", "Plan D"), note("idea12345678", "Idea"));
+        push(ben, note("plan12345678", "Plan E"));
+        await check(0);
+        // Ana had no email yet, so Ben's change isn't held back for her.
+        expect(await check(58)).toEqual([ "ana@example.org" ]);
+        expect(await check(2)).toEqual([ "ben@example.org", "cleo@example.org" ]);
+        const toCleo = sent.find(({ to }) => to === "cleo@example.org");
+        expect(toCleo?.subject).toBe("TriliumPlus: 2 shared notes changed");
+        expect(toCleo?.text).toContain('- "Plan E" was changed by Ana, Ben\n- "Idea" was added by Ana');
+        // Nobody hears of their own changes.
+        expect(sent.find(({ to }) => to === "ben@example.org")?.text).toContain('"Plan E" was changed by Ana\n');
+    });
+
+    it("tells who deleted a note, and leaves out what changed nothing", async () => {
+        const { store, share, push, check } = await startProject();
+        const label: Change = { ...note("x", "x"), key: "attribute:label1234", data: { noteId: "plan12345678", name: "state", value: "open" } };
+        const place: Change = { ...note("x", "x"), key: "branch:projectX1234/plan12345678", data: { prefix: null, notePosition: 20 } };
+        const told = () => store.pendingChanges(cleo.id, "bell").changes.map(({ title, kind, authors }) => [ title, kind, authors ]);
+
+        push(ana, note("plan12345678", "Plan"), place);
+        expect(told()).toEqual([]);
+        push(ana, label);
+        expect(told()).toEqual([ [ "Plan", "changed", [ "Ana" ] ] ]);
+        push(ben, { ...label, deleted: true, data: null });
+        expect(told()).toEqual([ [ "Plan", "changed", [ "Ana", "Ben" ] ] ]);
+        push(ben, { ...note("plan12345678", ""), deleted: true, data: null }, { ...place, deleted: true, data: null });
+        expect(told()).toEqual([ [ "Plan", "deleted", [ "Ben" ] ] ]);
+        expect(store.pendingChanges(ben.id, "bell").changes).toEqual([]);
+        push(ana, note("plan12345678", "Plan again"));
+        expect(told()).toEqual([ [ "Plan again", "added", [ "Ana" ] ] ]);
+
+        // Someone who left the share hears no more of it.
+        await check(0);
+        store.leaveShare(cleo.id, share.id);
+        expect(await check(5)).toEqual([ "ben@example.org" ]);
+    });
+
+    it("gives the bell its own notice an hour, and lets people turn off the emails", async () => {
+        const { push, check } = await startProject();
+        const client = await signIn(cleo);
+        expect((await client.submit("/plus/account", "/plus/account/change-emails", {})).headers.get("location")).toBe("/plus/account?ok=changes-not-emailed");
+        expect(await (await client.get("/plus/account")).text()).toContain('name="emailed" value="1">');
+        const asCleo = await connect(cleo);
+        const take = async () => (await asCleo<{ changes: NoteChange[] }>("POST", "/changes-notice")).body.changes;
+
+        push(ana, note("plan12345678", "Plan B"));
+        await check(0);
+        expect(await take()).toEqual([]);
+        const before = gateway.collaboration.version(cleo.id);
+        expect(await check(5)).toEqual([ "ben@example.org" ]);
+        // Their Trilium is woken once, and gets the changes once.
+        expect(gateway.collaboration.version(cleo.id)).toBe(before + 1);
+        await check(1);
+        expect(gateway.collaboration.version(cleo.id)).toBe(before + 1);
+        expect(await take()).toEqual([ { noteId: "plan12345678", title: "Plan B", kind: "changed", authors: [ "Ana" ], rootNoteId: "projectX1234", rootTitle: "Project" } ]);
+        expect(await take()).toEqual([]);
+
+        push(ana, note("plan12345678", "Plan C"));
+        await check(0);
+        await check(30);
+        expect(await take()).toEqual([]);
+        await check(30);
+        expect(await take()).toHaveLength(1);
+
+        // Turning the emails on again brings only what happens from then on.
+        await client.submit("/plus/account", "/plus/account/change-emails", { emailed: "1" });
+        await check(0);
+        expect(await check(120)).not.toContain("cleo@example.org");
+        push(ana, note("plan12345678", "Plan D"));
+        await check(0);
+        expect(await check(5)).toEqual([ "ben@example.org", "cleo@example.org" ]);
+    });
+
+    it("keeps the changes for a later try when an email can't be sent", async () => {
+        const { push, check } = await startProject();
+        push(ana, note("plan12345678", "Plan B"));
+        await check(0);
+        const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+        const sendMail = vi.spyOn(gateway.mailer, "sendMail").mockRejectedValue(new Error("no server"));
+        expect(await check(5)).toEqual([]);
+        expect(sendMail).toHaveBeenCalledTimes(2);
+        await check(1);
+        expect(sendMail).toHaveBeenCalledTimes(2);
+        expect(logged).toHaveBeenCalled();
+        vi.restoreAllMocks();
+        expect(await check(4)).toEqual([ "ben@example.org", "cleo@example.org" ]);
+    });
+
+    it("lists only the first of many changes in an email", () => {
+        const changes: NoteChange[] = Array.from({ length: 35 }, (_, i) => ({ noteId: `n${i}`, title: `Note\n${i}`, kind: "added", authors: [], rootNoteId: "r", rootTitle: "Root" }));
+        const { subject, text } = describeChanges("Ben", changes, "https://notes.example.org");
+        expect(subject).toBe("35 shared notes changed");
+        expect(text).toContain('- "Note 29" was added\n\nAnd 5 more.');
+        expect(text).toContain("https://notes.example.org/plus/account");
     });
 
     it("connects each user's Trilium with a token of its own", async () => {

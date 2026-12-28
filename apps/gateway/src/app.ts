@@ -5,6 +5,7 @@ import http from "node:http";
 import path from "node:path";
 import type { Duplex } from "node:stream";
 
+import { ChangeNotices, describeChanges } from "./change_notices.ts";
 import { CollaborationStore, type ShareView } from "./collaboration.ts";
 import { CollaborationServer } from "./collaboration_server.ts";
 import type { GatewayConfig } from "./config.ts";
@@ -70,6 +71,8 @@ export interface GatewayDeps {
     /** Replaces the SMTP transport, for tests. */
     sendMail?: SendMail;
     env?: NodeJS.ProcessEnv;
+    /** The clock of the notices about changes, for tests. */
+    now?: () => number;
 }
 
 type Req = Request & { plus?: Locals };
@@ -81,6 +84,7 @@ export interface Gateway {
     instances: InstanceManager;
     collaboration: CollaborationStore;
     collaborationServer: CollaborationServer;
+    notices: ChangeNotices;
     usage: UsageTracker;
     mailer: Mailer;
     box: SecretBox;
@@ -163,9 +167,19 @@ export function createGateway(config: GatewayConfig, deps: GatewayDeps = {}): Ga
         listInvitable: () => activeUsers().filter((user) => user.is_listed).map(toPerson)
     };
     const collaboration = new CollaborationStore(config.dataDir, people);
+    const notices = new ChangeNotices({
+        store: collaboration,
+        people,
+        isEmailed: (userId) => mailer.configured() && !!db.getUser(userId)?.is_emailed_changes,
+        sendEmail: async (person, changes) => {
+            const { subject, text } = describeChanges(person.name, changes, config.publicUrl ?? siteUrls.get(person.id) ?? "");
+            await mailer.sendMail({ to: person.email, subject: `TriliumPlus: ${subject}`, text });
+        }
+    }, deps.now);
     const collaborationServer = new CollaborationServer({
         store: collaboration,
         people,
+        notices,
         audit: (action, userId, detail) => {
             const user = db.getUser(userId) ?? null;
             db.audit(action, user, user, null, detail);
@@ -704,7 +718,9 @@ export function createGateway(config: GatewayConfig, deps: GatewayDeps = {}): Ga
         "2fa-removed": "That method was turned off.",
         browsers: "Every browser will ask for a code next time.",
         listed: "Others can find you when they share a note.",
-        unlisted: "You're no longer in the list of people to share notes with."
+        unlisted: "You're no longer in the list of people to share notes with.",
+        "changes-emailed": "You'll get an email when others change notes you share.",
+        "changes-not-emailed": "You won't get emails about changed notes any more."
     };
 
     plus.get("/account", requireUser, (req: Req, res) => {
@@ -741,6 +757,13 @@ export function createGateway(config: GatewayConfig, deps: GatewayDeps = {}): Ga
         db.setUserListed(user.id, isListed);
         db.audit(isListed ? "collaboration-listed" : "collaboration-unlisted", user, user, req.ip ?? null);
         res.redirect(303, `/plus/account?ok=${isListed ? "listed" : "unlisted"}`);
+    });
+
+    plus.post("/account/change-emails", requireUser, (req: Req, res) => {
+        const user = req.plus!.user!;
+        const isEmailed = field(req, "emailed") === "1";
+        db.setEmailedChanges(user.id, isEmailed);
+        res.redirect(303, `/plus/account?ok=${isEmailed ? "changes-emailed" : "changes-not-emailed"}`);
     });
 
     plus.post("/account/password", requireUser, async (req: Req, res) => {
@@ -1047,9 +1070,10 @@ export function createGateway(config: GatewayConfig, deps: GatewayDeps = {}): Ga
     pruner.unref();
     instances.startSweeper();
     usage.start();
+    notices.start();
 
     return {
-        app, server, db, instances, collaboration, collaborationServer, usage, mailer, box, initialAdmin,
+        app, server, db, instances, collaboration, collaborationServer, notices, usage, mailer, box, initialAdmin,
         async close() {
             clearInterval(pruner);
             const closed = new Promise<void>((resolve) => server.close(() => resolve()));
@@ -1058,6 +1082,7 @@ export function createGateway(config: GatewayConfig, deps: GatewayDeps = {}): Ga
             await closed;
             await instances.stopAll();
             usage.stop();
+            await notices.stop();
             await collaborationServer.close();
             collaboration.close();
             db.close();

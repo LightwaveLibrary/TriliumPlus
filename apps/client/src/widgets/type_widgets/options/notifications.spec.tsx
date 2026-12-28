@@ -450,6 +450,22 @@ describe("the categories card", () => {
         }
     });
 
+    it("switches the notifications about shared notes, only behind a gateway", async () => {
+        options.set("collaborationNotificationsEnabled", "true");
+        const selector = "input[id^='collaboration-notifications']";
+        expect((await open()).querySelector(selector)).toBeNull();
+
+        window.glob.isCollaborationAvailable = true;
+        try {
+            const toggle = toggleOf(await open(), "collaboration-notifications");
+            expect(toggle.checked).toBe(true);
+            await flip(toggle);
+            expect(save).toHaveBeenLastCalledWith("collaborationNotificationsEnabled", "false");
+        } finally {
+            delete window.glob.isCollaborationAvailable;
+        }
+    });
+
     it("switches the check for updates, last in the card", async () => {
         options.set("checkForUpdates", "true");
         const page = await open();
