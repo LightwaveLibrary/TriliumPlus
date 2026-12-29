@@ -822,7 +822,7 @@ export function createGateway(config: GatewayConfig, deps: GatewayDeps = {}): Ga
         const denied = await confirmPassword(req);
         if (denied) return fail(400, denied);
         if (db.listSyncConnections(user.id).length >= MAX_SYNC_CONNECTIONS) return fail(409, `You can connect ${MAX_SYNC_CONNECTIONS} desktop apps. Disconnect one first.`);
-        const { token, password } = desktopSync.connect(user, name);
+        const { token, password } = await desktopSync.connect(user, name);
         db.audit("desktop-added", user, user, req.ip ?? null, name);
         notify(user, "desktop app added", `A connection for a desktop app, "${name}", was added to your account. It can sync all of your notes.`);
         res.send(views.syncConnectionPage(me(req), { name, address: `${baseUrl(req)}${SYNC_PATH}/${token}`, password, triliumVersion: config.triliumVersion }));

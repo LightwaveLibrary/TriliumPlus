@@ -667,11 +667,11 @@ export class GatewayDb {
 
     // Desktop apps that sync
 
-    createSyncConnection(userId: number, name: string, setupPassword: string, setupTtlMs: number): { connection: SyncConnection; token: string } {
+    createSyncConnection(userId: number, name: string, setupHash: string, setupTtlMs: number): { connection: SyncConnection; token: string } {
         const token = newToken();
         const now = Date.now();
         this.db.prepare("INSERT INTO sync_connections (user_id, name, token_hash, setup_hash, created_at, setup_expires_at) VALUES (?, ?, ?, ?, ?, ?)")
-            .run(userId, name, hashToken(token), hashToken(setupPassword), now, now + setupTtlMs);
+            .run(userId, name, hashToken(token), setupHash, now, now + setupTtlMs);
         return { connection: this.getSyncConnection(token) as SyncConnection, token };
     }
 
@@ -683,8 +683,8 @@ export class GatewayDb {
         return this.db.prepare(`SELECT ${SYNC_CONNECTION_COLUMNS} FROM sync_connections WHERE user_id = ? ORDER BY id`).all(userId) as SyncConnection[];
     }
 
-    isSetupPassword(id: number, password: string): boolean {
-        return !!this.db.prepare("SELECT 1 FROM sync_connections WHERE id = ? AND setup_hash = ? AND setup_expires_at > ?").get(id, hashToken(password), Date.now());
+    getSetupHash(id: number): string | undefined {
+        return this.db.prepare("SELECT setup_hash FROM sync_connections WHERE id = ? AND setup_hash IS NOT NULL AND setup_expires_at > ?").pluck().get(id, Date.now()) as string | undefined;
     }
 
     /** Records that the app signed in to sync, after which the setup password no longer works. */

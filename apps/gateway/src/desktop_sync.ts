@@ -3,6 +3,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 
 import type { GatewayDb, SyncConnection, User } from "./db.ts";
 import type { InstanceManager } from "./instances.ts";
+import { hashPassword, verifyPassword } from "./passwords.ts";
 import { proxyHttp } from "./proxy.ts";
 import type { RateLimiter } from "./rate_limit.ts";
 
@@ -52,9 +53,9 @@ export class DesktopSync {
     }
 
     /** Creates a connection. Its secrets are not stored, so they can't be shown again. */
-    connect(user: User, name: string): { connection: SyncConnection; token: string; password: string } {
+    async connect(user: User, name: string): Promise<{ connection: SyncConnection; token: string; password: string }> {
         const password = newSetupPassword();
-        return { ...this.options.db.createSyncConnection(user.id, name, password, SETUP_TTL_MS), password };
+        return { ...this.options.db.createSyncConnection(user.id, name, await hashPassword(password), SETUP_TTL_MS), password };
     }
 
     /** Answers a request to a sync address. `req.url` is what follows the token. */
@@ -69,7 +70,7 @@ export class DesktopSync {
 
         const route = `${req.method} ${(req.url ?? "").split("?")[0]}`;
         if (!isSyncRoute(route)) return refuse(res, 404, "This TriliumPlus address is only for syncing the Trilium desktop app.");
-        if (route === SEED && !this.checkSetupPassword(req, res, connection, user, ip)) return;
+        if (route === SEED && !(await this.checkSetupPassword(req, res, connection, user, ip))) return;
 
         let address;
         try {
@@ -91,7 +92,7 @@ export class DesktopSync {
     }
 
     /** The app sends the password the way it does for any Trilium server. */
-    private checkSetupPassword(req: IncomingMessage, res: ServerResponse, connection: SyncConnection, user: User, ip: string): boolean {
+    private async checkSetupPassword(req: IncomingMessage, res: ServerResponse, connection: SyncConnection, user: User, ip: string): Promise<boolean> {
         const { db, limiter } = this.options;
         const account = `sync:${connection.id}`;
         if (limiter.blocked(ip, account)) {
@@ -99,7 +100,7 @@ export class DesktopSync {
             return false;
         }
         const credentials = Buffer.from(String(req.headers["trilium-cred"] ?? ""), "base64").toString();
-        if (db.isSetupPassword(connection.id, credentials.slice(credentials.indexOf(":") + 1).trim())) return true;
+        if (await verifyPassword(credentials.slice(credentials.indexOf(":") + 1).trim(), db.getSetupHash(connection.id))) return true;
         limiter.fail(ip, account);
         db.audit("desktop-setup-failed", null, user, ip, connection.name);
         // The setup screen of Trilium knows this text and marks the password field.
