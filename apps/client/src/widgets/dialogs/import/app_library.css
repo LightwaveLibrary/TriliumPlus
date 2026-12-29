@@ -1,9 +1,18 @@
 .modal.import-provider-dialog {
+    .app-library-categories {
+        margin-top: 0.75em;
+    }
+
     .app-library-list {
         display: flex;
         flex-direction: column;
         gap: 0.75em;
         margin-top: 0.75em;
+
+        h5 {
+            margin: 0.5em 0 0;
+            font-size: 1em;
+        }
     }
 
     .app-library-list .selectable-card-description {

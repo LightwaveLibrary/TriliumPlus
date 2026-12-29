@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { downloadLibraryApp, loadLibraryApps, parseLibraryIndex } from "./app_library";
 
 const APP = {
-    id: "glucose-tracker", name: "Glucose Tracker", description: "Logs readings.", author: "ann",
+    id: "glucose-tracker", name: "Glucose Tracker", description: "Logs readings.", category: "utilities", author: "ann",
     contact: null, scripts: "frontend", reviewed: true, icon: "bx bx-droplet",
     file: "apps/glucose-tracker/app.zip"
 };
@@ -23,11 +23,11 @@ describe("the app library", () => {
             { ...APP, author: undefined },
             null,
             { ...APP, id: "plain", scripts: "none", contact: "ann@example.org" },
-            { ...APP, id: "other", scripts: "new-kind", reviewed: "yes", icon: "x\" onclick", contact: 5, file: "https://evil.example/a.zip" }
+            { ...APP, id: "other", category: "games", scripts: "new-kind", reviewed: "yes", icon: "x\" onclick", contact: 5, file: "https://evil.example/a.zip" }
         ] })).toEqual([
             APP,
             { ...APP, id: "plain", scripts: "none", contact: "ann@example.org", file: "apps/plain/app.zip" },
-            { ...APP, id: "other", scripts: "backend", reviewed: false, icon: null, file: "apps/other/app.zip" }
+            { ...APP, id: "other", category: "misc", scripts: "backend", reviewed: false, icon: null, file: "apps/other/app.zip" }
         ]);
         expect(() => parseLibraryIndex({})).toThrow();
         expect(() => parseLibraryIndex(null)).toThrow();

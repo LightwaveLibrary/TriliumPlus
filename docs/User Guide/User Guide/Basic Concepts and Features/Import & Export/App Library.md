@@ -10,7 +10,7 @@ You can also browse the library on [its website](https://magazinebrute.github.io
 
 1.  In the <a class="reference-link" href="../UI%20Elements/Note%20Tree.md">Note Tree</a>, right click the note that should contain the application and select _Import into note_.
 2.  In the _Import from_ section, select <span class="tn-icon bx bx-store"></span> _App Library_.
-3.  Select an application. Its card shows who made it, whether it uses JavaScript and whether it is not reviewed yet.
+3.  Select an application. Applications are grouped into _Themes_ (which includes icon packs), _Utilities_ and _Misc_; the buttons below the search box show one category at a time. The card of an application shows who made it, whether it uses JavaScript and whether it is not reviewed yet.
 4.  Select _Import app_, read the warning and confirm it.
 
 What the import does depends on the scripts of the application:
@@ -25,6 +25,6 @@ An application downloaded from the website as a `.zip` can also be imported thro
 
 1.  Remove your own notes and personal data from the application.
 2.  In the <a class="reference-link" href="../UI%20Elements/Note%20Tree.md">Note Tree</a>, right click its main note, select _Export_ and then _Text as HTML_ under _This note & subnotes_.
-3.  On the website of the library, select _Share your app_ and fill in the form. This requires a free GitHub account.
+3.  On the website of the library, select _Share your app_ and fill in the form, including the category of the application. This requires a free GitHub account.
 
 Everything in the form is public, including the `.zip` file and the optional contact email. To update an application, send the form again with the same name and from the same account.

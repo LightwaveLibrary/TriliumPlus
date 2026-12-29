@@ -16,9 +16,9 @@ vi.mock("../../../services/i18n.js", async (importOriginal) => ({
 }));
 
 const app = (id: string, more: object) => ({
-    id, name: id, description: `About ${id}`, author: "ann", scripts: "frontend", reviewed: true, ...more
+    id, name: id, description: `About ${id}`, author: "ann", category: "utilities", scripts: "frontend", reviewed: true, ...more
 });
-const APPS = [ app("tracker", {}), app("plain", { scripts: "none" }), app("server", { scripts: "backend", reviewed: false }) ];
+const APPS = [ app("tracker", {}), app("plain", { category: "misc", scripts: "none" }), app("server", { category: "themes", scripts: "backend", reviewed: false }) ];
 
 describe("importing from the App Library", () => {
     const closeDialog = vi.fn();
@@ -97,6 +97,20 @@ describe("importing from the App Library", () => {
         expect(container.textContent).toContain("app_library.no_apps");
     });
 
+    it("groups the apps by category, and can show one category", async () => {
+        await mount();
+        expect(headings()).toEqual([ "app_library.category_themes", "app_library.category_utilities", "app_library.category_misc" ]);
+        await pick("tracker");
+        await choose("app_library.category_utilities");
+        expect(headings()).toEqual([ "app_library.category_utilities" ]);
+        expect(names()).toEqual([ "tracker" ]);
+        expect(importButton().disabled).toBe(false);
+
+        await choose("app_library.category_themes");
+        expect(names()).toEqual([ "server" ]);
+        expect(importButton().disabled).toBe(true);
+    });
+
     it("reports an unreachable library or zip, and can try again", async () => {
         online = false;
         await mount();
@@ -104,7 +118,7 @@ describe("importing from the App Library", () => {
         online = true;
         await act(async () => container.querySelector<HTMLElement>(".no-items button")?.click());
         await settle();
-        expect(names()).toEqual([ "tracker", "plain", "server" ]);
+        expect(names()).toEqual([ "server", "tracker", "plain" ]);
 
         const showError = vi.spyOn(toast, "showError").mockImplementation(() => {});
         zipStatus = 404;
@@ -146,6 +160,17 @@ describe("importing from the App Library", () => {
 
     function names() {
         return [ ...container.querySelectorAll(".selectable-card-name") ].map((name) => name.textContent);
+    }
+
+    function headings() {
+        return [ ...container.querySelectorAll(".app-library-list h5") ].map((heading) => heading.textContent);
+    }
+
+    async function choose(category: string) {
+        const button = [ ...container.querySelectorAll<HTMLElement>(".app-library-categories button") ]
+            .find((entry) => entry.textContent?.startsWith(category));
+        if (!button) throw new Error(`no ${category} button`);
+        await act(async () => button.click());
     }
 
     async function pick(name: string) {
