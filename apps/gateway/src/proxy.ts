@@ -22,6 +22,12 @@ export function clientIp(req: IncomingMessage): string {
     return req.socket.remoteAddress ?? "";
 }
 
+export interface ProxyOptions {
+    /** Headers of the gateway itself. Those of the client that start with `x-triliumplus-` are dropped. */
+    headers?: http.OutgoingHttpHeaders;
+    onResponse?: (status: number) => void;
+}
+
 function forwardedHeaders(req: IncomingMessage, keepUpgrade: boolean, token: string): http.OutgoingHttpHeaders {
     const headers: http.OutgoingHttpHeaders = {};
     for (const [name, value] of Object.entries(req.headers)) {
@@ -43,18 +49,19 @@ function forwardedHeaders(req: IncomingMessage, keepUpgrade: boolean, token: str
     return headers;
 }
 
-export function proxyHttp(req: IncomingMessage, res: ServerResponse, { port, token }: InstanceAddress, onActivity: () => void) {
+export function proxyHttp(req: IncomingMessage, res: ServerResponse, { port, token }: InstanceAddress, onActivity: () => void, { headers: ownHeaders, onResponse }: ProxyOptions = {}) {
     const upstream = http.request({
         host: "127.0.0.1",
         port,
         method: req.method,
         path: req.url,
-        headers: forwardedHeaders(req, false, token)
+        headers: { ...forwardedHeaders(req, false, token), ...ownHeaders }
     }, (upstreamRes) => {
         const headers: http.OutgoingHttpHeaders = {};
         for (const [name, value] of Object.entries(upstreamRes.headers)) {
             if (value !== undefined && !HOP_BY_HOP.has(name)) headers[name] = value;
         }
+        onResponse?.(upstreamRes.statusCode ?? 502);
         res.writeHead(upstreamRes.statusCode ?? 502, upstreamRes.statusMessage, headers);
         upstreamRes.on("data", onActivity);
         upstreamRes.pipe(res);

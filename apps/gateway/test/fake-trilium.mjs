@@ -34,6 +34,8 @@ const server = http.createServer((req, res) => {
         return res.end();
     }
     res.setHeader("content-type", "application/json");
+    // As Trilium answers a login with the secret of other notes.
+    if (req.url === "/api/login/sync" && req.headers["x-fake-refuse"]) res.statusCode = 400;
     res.setHeader("set-cookie", "trilium.sid=from-instance; Path=/; HttpOnly");
     res.end(JSON.stringify({
         path: req.url,
@@ -49,6 +51,7 @@ const server = http.createServer((req, res) => {
         updateCheck: process.env.TRILIUM_UPDATE_CHECK ?? null,
         collaborationUrl: process.env.TRILIUM_COLLABORATION_URL ?? null,
         collaborationToken: process.env.TRILIUM_COLLABORATION_TOKEN ?? null,
+        sync: req.headers["x-triliumplus-sync"] ?? null,
         plusVersion: process.env.TRILIUMPLUS_VERSION ?? null
     }));
 });

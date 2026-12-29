@@ -16,7 +16,8 @@ browser ──> gateway (:8080) ──> Trilium for user 1 (127.0.0.1, random po
   `/plus/login` and never reach a Trilium instance.
 - **Closed Trilium routes:** Trilium's own password and token logins, ETAPI, the web clipper, OpenID
   sign-in and the setup wizard's sync and restore are answered by the gateway with 404, even for signed-in
-  users (`BLOCKED_PREFIXES` in `src/app.ts`).
+  users (`BLOCKED_PREFIXES` in `src/app.ts`). The sync address of a desktop app is the exception, see
+  [Syncing the desktop app](#syncing-the-desktop-app).
 - **Instances** start at sign-in, run with Trilium's own login turned off on 127.0.0.1 only, and stop
   after `IDLE_MINUTES` without traffic. A new user's database is created empty on first start.
 - **Notifications and reminders** run inside each user's Trilium, so they are raised and forwarded only while
@@ -166,6 +167,34 @@ an administrator who reads the code before approving it. An administrator should
 of others: they run on the same site as the admin pages, with the rights of whoever is signed in.
 
 Custom share templates (`~shareTemplate`) are off, because they are code that the check doesn't see.
+
+### Syncing the desktop app
+
+People connect the Trilium desktop app under **Account and security**, **Desktop app**. Each computer gets an address such
+as `https://notes.example.org/plus/sync/<token>` and a setup password, which they enter in the desktop app under **Connect
+to an existing server** (`src/desktop_sync.ts`). The owner can turn this off for everyone in Admin, Settings.
+
+- **What it opens:** the address reaches only what syncing needs (`SYNC_ROUTES`), of the Trilium of its owner. No page,
+  no other API and no admin page is behind it.
+- **It skips two-step sign-in**, so creating it asks for the password of the account and sends an email. The address alone
+  opens no notes: the setup password works for 24 hours and ends with the first sync, and after that the desktop app signs
+  in with a secret that is stored with the notes. Only hashes of the address and the setup password are stored.
+- **Ending it:** disconnecting the computer, changing or resetting the password of the account, and disabling the account
+  stop the sync at once. The notes that are already on the computer stay there. A computer that synced before only needs a
+  new address, in the desktop app's options under Sync.
+- **Same version:** the desktop app and the server must have the same sync version. The page for a new connection links to the
+  matching release. After an update of TriliumPlus that changes the sync version, desktop apps stop syncing until they are
+  updated too.
+- **Notes from the desktop app:** a desktop app takes over the notes of the account. It can't send a notebook that it already
+  has, so such notes have to be exported and imported.
+- **Memory:** a desktop app syncs once a minute, so the Trilium of its owner keeps running, with about 130 MB, for as long as
+  the app is open. Only syncs that send changes count as activity in the usage insights.
+- **Scripts:** a script that arrives by sync is checked before it runs on the server, like any other, and code of another
+  person stays held. On the computer nothing is checked. Backend scripts are off in the desktop app unless its user turns
+  them on.
+- **Collaboration:** shared notes are synced too. Changes made in the desktop app reach the others through the server, and
+  a change to a note with read access is undone there. Comments are only in the browser.
+- **Illustration notes** are shown as code in the desktop app, which doesn't have that note type.
 
 ### SQL console
 

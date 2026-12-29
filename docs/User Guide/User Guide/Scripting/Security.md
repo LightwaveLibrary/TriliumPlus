@@ -31,6 +31,7 @@ Each backend script is checked before it runs. If the check finds something susp
 *   An approval is only for the exact code that was approved. A script that is changed afterwards is checked again.
 *   The decisions are listed under _Server scripts_ on the _Account and security_ page.
 *   Frontend scripts run in the browser and are not checked, except for code that another person wrote or changed in a note used for <a class="reference-link" href="../Advanced%20Usage/Collaborating%20with%20other%20people.md">Collaborating with other people</a>. Such code always needs an approval.
+*   Scripts are checked when they run in TriliumPlus, including the ones that arrive by <a class="reference-link" href="../Installation%20%26%20Setup/Synchronization.md">Synchronization</a> from a desktop app. The desktop app itself checks nothing. Leave backend scripts off there if other people can change scripts in your notes.
 
 > [!WARNING]
 > The check looks for known risks and is not able to prove that a script is harmless. Only run scripts from people you trust, as a script can read all your own notes and send them elsewhere.

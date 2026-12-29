@@ -463,7 +463,18 @@ describe("Auth", () => {
             refreshAuth();
             try {
                 expect(pass(makeReq())).toBe("passed");
+
+                // Behind the gateway, a desktop app needs its session even without a login.
+                const headers = { "x-triliumplus-sync": "1" };
+                expect(pass(makeReq({ headers }))).toBe("passed");
+                vi.stubEnv("TRILIUMPLUS_INSTANCE_TOKEN", "a-token");
+                expect(pass(makeReq())).toBe("passed");
+                expect(pass(makeReq({ headers }))).toBe(401);
+                expect(pass(makeReq({
+                    headers, session: { loggedIn: true, sessionKind: "sync" }
+                }))).toBe("passed");
             } finally {
+                vi.unstubAllEnvs();
                 config.General.noAuthentication = false;
                 refreshAuth();
             }
@@ -521,6 +532,22 @@ describe("Auth", () => {
             const res = makeRes();
             auth.checkEtapiToken(makeReq({ headers: { authorization: "bogus_token" } }), res as never, vi.fn());
             expect(res.statusCode).toBe(401);
+        });
+
+        it("checkCredentials leaves the setup password of a sync address to the gateway", async () => {
+            vi.stubEnv("TRILIUMPLUS_INSTANCE_TOKEN", "a-token");
+            const next = vi.fn();
+            await auth.checkCredentials(
+                makeReq({ headers: { "x-triliumplus-sync": "1" } }), makeRes() as never, next);
+            expect(next).toHaveBeenCalled();
+
+            // Without a gateway, anybody can send the header.
+            vi.stubEnv("TRILIUMPLUS_INSTANCE_TOKEN", "");
+            const refused = vi.fn();
+            await auth.checkCredentials(
+                makeReq({ headers: { "x-triliumplus-sync": "1" } }), makeRes() as never, refused);
+            expect(refused).not.toHaveBeenCalled();
+            vi.unstubAllEnvs();
         });
 
         it("checkCredentials walks DB/password/header/verification branches", async () => {

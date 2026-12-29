@@ -117,7 +117,7 @@ volumes:
 
 **Virtualmin:** [`apps/gateway/virtualmin/triliumplus.json`](./apps/gateway/virtualmin/triliumplus.json) is a ready-made recipe for rootless Podman. Follow the [Virtualmin steps](./apps/gateway/README.md#installing-on-virtualmin-rootless-podman).
 
-**Memory:** plan for about 1 GB free to start with. Each person's Trilium uses about 130 MB while they are signed in and active, and stops after 30 minutes without traffic.
+**Memory:** plan for about 1 GB free to start with. Each person's Trilium uses about 130 MB while they are signed in and active, and stops after 30 minutes without traffic. An open desktop app that syncs keeps it running.
 
 **Backups:** everything is in `/data`: the accounts, each person's notes under `users/`, the shared notes and comments, and the key that encrypts stored secrets. Stop the container, copy the whole folder, and start it again. If you set `SECRET_KEY` yourself, keep a copy of it too.
 
@@ -143,8 +143,8 @@ TriliumPlus gives each person a separate notebook and copies shared notes betwee
 - **Shared notes have limits.** Only people with an account on your server can be invited, and when two people edit a note at once, the last save wins. Protected notes aren't shared. A folder that already contains a shared note can't be shared as a whole.
 - **People can see who else has an account.** The **Collaborate...** window lists everyone's name and email address.
 - **No public share links.** Every page needs a sign-in, so Trilium's note sharing can't reach the public.
-- **Browser only.** Syncing with the Trilium desktop app or mobile apps, the web clipper and the ETAPI REST API are turned off, because they sign in without the gateway.
-- **Backend scripts and the SQL console are off.** Someone who has them can read every other person's notes. Read [the warning](./apps/gateway/README.md#backend-scripting-and-the-sql-console) before turning them on.
+- **The desktop app needs a connection of its own.** Each person can sync the Trilium desktop app with their notes, see [Syncing the desktop app](./apps/gateway/README.md#syncing-the-desktop-app). The mobile apps haven't been tested. The web clipper and the ETAPI REST API are turned off, because they sign in without the gateway.
+- **Backend scripts are off until each person turns them on.** They then run only on that person's notes, and suspicious ones wait for an administrator. See [Backend scripts](./apps/gateway/README.md#backend-scripts).
 
 Whoever runs the server can read the files in `/data`, as with any self-hosted app. Protected notes stay encrypted there.
 
