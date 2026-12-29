@@ -4,10 +4,15 @@ export const APP_LIBRARY_URL = "https://magazinebrute.github.io/triliumplus-libr
 /** What the checks of the library found: no scripts, browser scripts, or also server scripts. */
 export type AppScripts = "none" | "frontend" | "backend";
 
+/** The categories of the library, in the order they are shown. */
+export const APP_CATEGORIES = [ "themes", "utilities", "misc" ] as const;
+export type AppCategory = (typeof APP_CATEGORIES)[number];
+
 export interface LibraryApp {
     id: string;
     name: string;
     description: string;
+    category: AppCategory;
     author: string;
     contact: string | null;
     scripts: AppScripts;
@@ -47,6 +52,7 @@ export function parseLibraryIndex(index: unknown): LibraryApp[] {
             id: app.id,
             name: app.name,
             description: app.description,
+            category: APP_CATEGORIES.find((category) => category === app.category) ?? "misc",
             author: app.author,
             contact: typeof app.contact === "string" ? app.contact : null,
             // An unknown value gets the strongest warning.
