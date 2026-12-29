@@ -34,7 +34,8 @@ describe.runIf(isSupported)("the isolation of a user's Trilium", () => {
 
     beforeAll(async () => {
         for (const dir of [own, other, path.dirname(main)]) mkdirSync(dir, { recursive: true });
-        writeFileSync(main, "");
+        writeFileSync(main, `import manifest from "../package.json" with { type: "json" };\nconsole.log(manifest.version);\n`);
+        writeFileSync(path.join(work, "package.json"), JSON.stringify({ version: "9.9.9" }));
         writeFileSync(path.join(other, "document.db"), "notes of somebody else");
         writeFileSync(path.join(data, "secret.key"), "key");
         sandbox = await Sandbox.create({ helper, dataDir: data, triliumMain: main });
@@ -93,6 +94,12 @@ describe.runIf(isSupported)("the isolation of a user's Trilium", () => {
             childProcess: `cp.execFileSync(process.execPath, ["-e", ""])`,
             stopChild: `const child = cp.spawn(process.execPath, ["-e", "setTimeout(() => {}, 60000)"]); await new Promise((resolve) => child.once("spawn", resolve)); child.kill(); await new Promise((resolve) => child.once("exit", resolve))`
         }, port)).toEqual({ write: "ok", program: "ok", random: "ok", port: "ok", childProcess: "ok", stopChild: "ok" });
+    });
+
+    it("starts a program that belongs to the package in the folder above it", () => {
+        // The container image and the repository keep the `package.json` of Trilium there.
+        const [command, args] = sandbox.command([main], own, 1);
+        expect(execFileSync(command, args, { cwd: work, encoding: "utf8" })).toBe("9.9.9\n");
     });
 
     it("lets the gateway stop it", async () => {
