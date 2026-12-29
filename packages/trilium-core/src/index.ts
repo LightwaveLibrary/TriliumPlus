@@ -218,6 +218,9 @@ export { default as markdownImportService } from "./services/import/markdown";
 export { default as markdownExportService } from "./services/export/markdown";
 
 export { default as scriptService } from "./services/script";
+export {
+    type GuardedScript, ScriptHeldError, type ScriptSource, setScriptGuard
+} from "./services/script_guard";
 export { default as BackendScriptApi, type Api as BackendScriptApiInterface } from "./services/backend_script_api";
 export * as scheduler from "./services/scheduler";
 

@@ -1,7 +1,7 @@
 # TriliumPlus gateway
 
 The gateway is TriliumPlus's front door. It signs people in, manages the organization's users, and gives
-each user a private Trilium of their own. Trilium itself runs unchanged behind it.
+each user a private Trilium of their own, which can't reach the data of the others.
 
 ```
 browser ──> gateway (:8080) ──> Trilium for user 1 (127.0.0.1, random port, data/users/1)
@@ -72,7 +72,7 @@ browser ──> gateway (:8080) ──> Trilium for user 1 (127.0.0.1, random po
   CSV download. Activity is counted in memory and saved once a minute.
 
 Gateway pages live under `/plus/`: `setup`, `login`, `2fa`, `2fa/setup`, `account`, `admin`,
-`admin/insights`, `admin/settings`, `admin/log`, `shared/<id>` for an invitation to collaborate, and the one-time
+`admin/insights`, `admin/scripts`, `admin/settings`, `admin/log`, `shared/<id>` for an invitation to collaborate, and the one-time
 `invite/<token>` and `reset/<token>` links. Inside Trilium, the main menu has **Account and security** and
 **Organization admin** next to **Log out**.
 
@@ -108,20 +108,68 @@ The gateway runs its TypeScript directly on Node 22.18 or later (type stripping)
 | `INITIAL_ADMIN_NAME` | `Administrator` | Display name for that administrator |
 | `IDLE_MINUTES` | `30` | Stop a user's Trilium after this long without traffic |
 | `INSTANCE_START_TIMEOUT` | `90` | Seconds to wait for a user's Trilium to start |
+| `SANDBOX_HELPER` | `sandbox/triliumplus-sandbox` | The program that isolates each user's Trilium |
 | `TRILIUM_SERVER_MAIN` | `../server/dist/main.mjs` | The Trilium server entry started per user |
-| `TRILIUM_SECURITY_BACKEND_SCRIPTING_ENABLED` | off | `true` turns on backend scripts in every user's Trilium |
+| `TRILIUM_SECURITY_BACKEND_SCRIPTING_ENABLED` | each person decides | `true` turns on backend scripts for everyone, `false` turns them off for everyone. See below |
 | `TRILIUM_SECURITY_SQL_CONSOLE_ENABLED` | off | `true` turns on the SQL console in every user's Trilium |
 
-### Backend scripting and the SQL console
+### Isolation of the users
 
-Both are off by default. Each user's Trilium reads its own `config.ini` at `DATA_DIR/users/<id>/config.ini`,
-so `[Security] backendScriptingEnabled=true` there turns scripting on for that user alone; a `config.ini` at
-the top of `DATA_DIR` is not read. Setting the variables above on the gateway turns them on for everyone
-and overrides those files. Restart the container afterwards, or wait for running notes to stop when idle.
+A backend script can do whatever the process that runs it can do, so each user's Trilium runs in a sandbox
+(`sandbox/sandbox.c`, started by `src/sandbox.ts`):
 
-Backend scripts and the SQL console run with the same access as the gateway: a user who has them can read
-every other user's notes, `gateway.db` and `secret.key`. Turn them on only when every user is trusted with
-that.
+- It can write to `DATA_DIR/users/<id>/` only, and read that folder, Trilium's program files and the system's
+  libraries. The other users' folders, `gateway.db`, `collaboration.db`, `secret.key` and the environment of other
+  processes are out of reach. The limits come from the Linux kernel (Landlock and seccomp), apply to every
+  program that a script starts, and can't be lifted by it.
+- Every Trilium demands a secret with each request, which only the gateway knows (`apps/server/src/services/instance_guard.ts`).
+  A script that connects to the port of another user's Trilium gets the answer 403. Before the gateway sends the
+  secret, it makes the Trilium prove that it knows it too.
+
+The gateway tests the sandbox when it starts. If it doesn't work, because the kernel is older than 5.13, has Landlock
+turned off, or the container runtime blocks it, Trilium runs as before, but backend scripts and the SQL console stay
+off for everyone, whatever the variables say. The admin page and the log give the reason. The sandbox needs no extra
+rights for the container. For development, build the helper with `pnpm --filter @triliumplus/gateway sandbox:build`,
+which needs a C compiler and its static libraries.
+
+Limits to know of:
+
+- Users share the processor, the memory and the disk, so a script can slow everybody down.
+- From Linux 6.7 on, a script can listen on no port but its own. On older kernels it can open other ports.
+- A script can use the network, so it can send the notes of its own user elsewhere and reach other servers in the
+  network of the host. That is what the check below is for.
+
+### Backend scripts
+
+Backend scripts are off by default. Each person can turn them on for their own notes under **Account and security**,
+**Server scripts** (`users.is_scripting`). The owner can forbid that in Admin, Settings. Setting
+`TRILIUM_SECURITY_BACKEND_SCRIPTING_ENABLED` on the gateway decides for everyone instead, and the switches are hidden:
+remove the variable to let each person decide. `[Security]` in a user's `config.ini` has no effect.
+
+Before a backend script runs, Trilium checks its code and the code of its modules
+(`apps/server/src/services/script_review/`). A script runs at once when nothing is found. Otherwise it is held, and the
+code and the findings go to Admin, **Scripts to approve**. The owner and the administrators get an email with the
+analysis, at most one every 10 minutes for each person, and the person gets an email with the decision. An approval is
+for one person and for the exact code: a script that is changed is checked again. The check applies to everybody,
+administrators included.
+
+It looks for access to the server process, other modules, the network and private addresses, code that is put together
+while it runs, hidden or unreadable code, tokens and passwords, files, and direct changes to the database.
+
+Frontend scripts run in the browser with the access of the person who is signed in, and are not checked. The exception
+is code that another person wrote or changed through collaboration. It is held in either environment, because it would
+run with the access of somebody else. A copy that the person makes of such a note counts as their own code.
+
+**The check is a help, not a guarantee.** Code can be written so that no check recognizes what it does. What keeps the
+notes of others safe is the isolation. The check protects the notes of the person who runs the script, and depends on
+an administrator who reads the code before approving it. An administrator should also be careful with frontend scripts
+of others: they run on the same site as the admin pages, with the rights of whoever is signed in.
+
+Custom share templates (`~shareTemplate`) are off, because they are code that the check doesn't see.
+
+### SQL console
+
+`TRILIUM_SECURITY_SQL_CONSOLE_ENABLED` turns it on for everyone. It reaches the database of its own user only.
 
 ## Container image
 

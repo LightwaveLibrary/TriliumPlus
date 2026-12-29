@@ -1,4 +1,5 @@
 // Stands in for apps/server/dist/main.mjs in tests: the same setup API, and an echo of every other request.
+import { createHmac } from "node:crypto";
 import { appendFileSync, existsSync } from "node:fs";
 import http from "node:http";
 import path from "node:path";
@@ -11,7 +12,17 @@ let initialized = false;
 const recordRun = (event) => appendFileSync(path.join(dataDir, "runs.txt"), `${event} ${process.pid}\n`);
 recordRun("start");
 
+const token = process.env.TRILIUMPLUS_INSTANCE_TOKEN ?? "";
 const server = http.createServer((req, res) => {
+    const challenge = req.headers["x-triliumplus-challenge"];
+    if (challenge) {
+        res.setHeader("content-type", "application/json");
+        return res.end(JSON.stringify({ proof: createHmac("sha256", token).update(challenge).digest("base64url") }));
+    }
+    if (req.headers["x-triliumplus-token"] !== token) {
+        res.statusCode = 403;
+        return res.end();
+    }
     if (req.url === "/api/setup/status") {
         res.setHeader("content-type", "application/json");
         return res.end(JSON.stringify({ isInitialized: initialized, hasExistingData: hasExistingData && !initialized }));

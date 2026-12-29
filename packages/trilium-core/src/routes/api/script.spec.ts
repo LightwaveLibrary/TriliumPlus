@@ -6,6 +6,7 @@ import config from "../../services/config";
 import { getLog } from "../../services/log";
 import { getPlatform } from "../../services/platform";
 import scriptService from "../../services/script";
+import { ScriptHeldError } from "../../services/script_guard";
 import { getSql } from "../../services/sql/index";
 import { createTextNote } from "../../test/api_fixtures";
 import { CoreApiTester } from "../../test/api_tester";
@@ -232,6 +233,16 @@ describe("Script API (core)", () => {
             expect(res.status).toBe(200);
             // Only the frontend-JS target yields a bundle.
             expect(res.body).toEqual([{ script: "rel" }]);
+
+            // A held script is left out, and any other failure is passed on.
+            const getBundle = vi.spyOn(scriptService, "getScriptBundleForFrontend")
+                .mockImplementation(() => { throw new ScriptHeldError("Held.", null); });
+            const held = await api.get<unknown[]>(`/api/script/relation/${hostId}/runOnInstance`);
+            expect(held.body).toEqual([]);
+            getBundle.mockImplementation(() => { throw new Error("broken"); });
+            const failed = await api.get(`/api/script/relation/${hostId}/runOnInstance`)
+                .then(({ status }) => status, () => 500);
+            expect(failed).toBe(500);
         });
     });
 

@@ -2,6 +2,7 @@ import { initShare } from "@triliumnext/core/src/share/index.js";
 import { readFileSync, statSync } from "fs";
 import { join } from "path";
 
+import { isBehindGateway } from "../services/instance_guard.js";
 import { isScriptingEnabled } from "../services/scripting_guard.js";
 import { getResourceDir } from "../services/utils.js";
 import sql, { isShareDbReady } from "./sql.js";
@@ -22,7 +23,8 @@ export function registerShareProvider() {
     initShare({
         sql,
         readTemplate,
-        isScriptingEnabled,
+        // A template of a note runs as code that the check of scripts doesn't see.
+        isScriptingEnabled: () => isScriptingEnabled() && !isBehindGateway(),
         isReady: isShareDbReady
     });
     registered = true;

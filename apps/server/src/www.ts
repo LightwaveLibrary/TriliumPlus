@@ -14,6 +14,7 @@ import { startCpuProfiler, writeCpuProfile } from "./services/cpu_profiler.js";
 import { registerOcrHandlers } from "./services/handlers.js";
 import host from "./services/host.js";
 import { registerServerLlmExtensions } from "./services/llm/index.js";
+import { guardUpgrades } from "./services/instance_guard.js";
 import { listListeningUrls } from "./services/network_addresses.js";
 import { registerEmailChannelType } from "./services/notifications/email/index.js";
 import { registerWebhookChannelType } from "./services/notifications/notification_secrets.js";
@@ -167,6 +168,8 @@ function startHttpServer(app: Express) {
 
         getLog().info(`App HTTP server starting up at port ${port}`);
     }
+
+    guardUpgrades(httpServer);
 
     /**
      * Listen on provided port, on all network interfaces.

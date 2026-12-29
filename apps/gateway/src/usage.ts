@@ -1,5 +1,5 @@
 import Database from "better-sqlite3";
-import { existsSync, readdirSync, statSync } from "node:fs";
+import { existsSync, lstatSync, readdirSync } from "node:fs";
 import path from "node:path";
 
 import type { GatewayDb } from "./db.ts";
@@ -71,7 +71,7 @@ function folderBytes(dir: string): number {
         const full = path.join(dir, entry.name);
         try {
             if (entry.isDirectory()) total += folderBytes(full);
-            else if (entry.isFile()) total += statSync(full).size;
+            else if (entry.isFile()) total += lstatSync(full).size;
         } catch { /* removed while counting */ }
     }
     return total;
@@ -99,11 +99,15 @@ export class NoteStatsReader {
         if (!existsSync(dir)) return { notes: null, lastEditAt: null, bytes: 0 };
         const stats: NoteStats = { notes: null, lastEditAt: null, bytes: folderBytes(dir) };
         const dbPath = path.join(dir, "document.db");
-        if (!existsSync(dbPath)) return stats;
+        // A script of the user could put a link to another database in its place.
+        if (!lstatSync(dbPath, { throwIfNoEntry: false })?.isFile()) return stats;
         let db: Database.Database | undefined;
         try {
             db = new Database(dbPath, { readonly: true, fileMustExist: true });
             db.pragma("busy_timeout = 2000");
+            // The file is the user's own, and a view in place of the table could keep the gateway busy.
+            const object = db.prepare("SELECT type FROM sqlite_master WHERE name = 'notes' COLLATE NOCASE").get() as { type: string } | undefined;
+            if (object?.type !== "table") return stats;
             const row = db.prepare(`SELECT COUNT(*) AS n, MAX(utcDateModified) AS last FROM notes
                 WHERE isDeleted = 0 AND noteId <> 'root' AND noteId NOT LIKE '\\_%' ESCAPE '\\'`).get() as { n: number; last: string | null };
             stats.notes = row.n;

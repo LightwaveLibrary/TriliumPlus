@@ -23,6 +23,8 @@ export interface User {
     is_listed: 0 | 1;
     /** 1 when the person gets an email about what others changed in shared notes. */
     is_emailed_changes: 0 | 1;
+    /** 1 when the person turned on backend scripts for their own notes. */
+    is_scripting: 0 | 1;
 }
 
 export interface UserActivity {
@@ -93,6 +95,28 @@ export interface AuditEntry {
     detail: string | null;
 }
 
+export type ReviewStatus = "pending" | "approved" | "declined";
+
+/** One version of a script that waits for an administrator, or that one decided about. */
+export interface ScriptReview {
+    id: number;
+    user_id: number;
+    /** What the script consists of, so that a changed script needs a new decision. */
+    hash: string;
+    /** Where it runs. */
+    env: "backend" | "frontend";
+    title: string;
+    /** The code, as JSON of `ScriptSource[]`. */
+    sources: string;
+    /** What the check found, as JSON of `ScriptFinding[]`. */
+    findings: string;
+    status: ReviewStatus;
+    requested_at: number;
+    emailed_at: number | null;
+    decided_at: number | null;
+    decided_by: number | null;
+}
+
 /** A new column or table goes only here: `upgradeSchema()` adds it to existing databases. */
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS users (
@@ -106,7 +130,8 @@ CREATE TABLE IF NOT EXISTS users (
     last_login_at INTEGER,
     last_active_at INTEGER,
     is_listed INTEGER NOT NULL DEFAULT 1 CHECK (is_listed IN (0, 1)),
-    is_emailed_changes INTEGER NOT NULL DEFAULT 1 CHECK (is_emailed_changes IN (0, 1))
+    is_emailed_changes INTEGER NOT NULL DEFAULT 1 CHECK (is_emailed_changes IN (0, 1)),
+    is_scripting INTEGER NOT NULL DEFAULT 0 CHECK (is_scripting IN (0, 1))
 );
 CREATE TABLE IF NOT EXISTS sessions (
     id_hash TEXT PRIMARY KEY,
@@ -186,6 +211,21 @@ CREATE TABLE IF NOT EXISTS activity_days (
     day TEXT NOT NULL,
     requests INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (user_id, day)
+);
+CREATE TABLE IF NOT EXISTS script_reviews (
+    id INTEGER PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    hash TEXT NOT NULL,
+    env TEXT NOT NULL,
+    title TEXT NOT NULL,
+    sources TEXT NOT NULL,
+    findings TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending',
+    requested_at INTEGER NOT NULL,
+    emailed_at INTEGER,
+    decided_at INTEGER,
+    decided_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    UNIQUE (user_id, hash)
 );
 CREATE TABLE IF NOT EXISTS settings (
     key TEXT PRIMARY KEY,
@@ -272,6 +312,10 @@ export class GatewayDb {
 
     setEmailedChanges(id: number, isEmailed: boolean) {
         this.db.prepare("UPDATE users SET is_emailed_changes = ? WHERE id = ?").run(isEmailed ? 1 : 0, id);
+    }
+
+    setScripting(id: number, isScripting: boolean) {
+        this.db.prepare("UPDATE users SET is_scripting = ? WHERE id = ?").run(isScripting ? 1 : 0, id);
     }
 
     setPasswordHash(id: number, hash: string) {
@@ -542,6 +586,51 @@ export class GatewayDb {
             const day = new Date(now - (days - 1 - i) * DAY).toISOString().slice(0, 10);
             return { day, users: counts.get(day) ?? 0 };
         });
+    }
+
+    // Scripts that wait for an administrator
+
+    getReview(id: number): ScriptReview | undefined {
+        return this.db.prepare("SELECT * FROM script_reviews WHERE id = ?").get(id) as ScriptReview | undefined;
+    }
+
+    findReview(userId: number, hash: string): ScriptReview | undefined {
+        return this.db.prepare("SELECT * FROM script_reviews WHERE user_id = ? AND hash = ?").get(userId, hash) as ScriptReview | undefined;
+    }
+
+    /** The scripts of one person, or of everybody: the ones that wait first, then the newest. */
+    listReviews(userId?: number, limit = 200): ScriptReview[] {
+        return this.db.prepare("SELECT * FROM script_reviews WHERE ? IS NULL OR user_id = ? ORDER BY status = 'pending' DESC, COALESCE(decided_at, requested_at) DESC, id DESC LIMIT ?")
+            .all(userId ?? null, userId ?? null, limit) as ScriptReview[];
+    }
+
+    countPendingReviews(): number {
+        return (this.db.prepare("SELECT COUNT(*) AS n FROM script_reviews WHERE status = 'pending'").get() as { n: number }).n;
+    }
+
+    /** Adds a script that waits, and drops the oldest waiting ones of the person above `maxPending`. */
+    addReview(review: Pick<ScriptReview, "user_id" | "hash" | "env" | "title" | "sources" | "findings">, maxPending: number, now: number): ScriptReview {
+        return this.db.transaction(() => {
+            const info = this.db.prepare(`INSERT INTO script_reviews (user_id, hash, env, title, sources, findings, requested_at)
+                VALUES (@user_id, @hash, @env, @title, @sources, @findings, @now)`).run({ ...review, now });
+            this.db.prepare(`DELETE FROM script_reviews WHERE user_id = @user_id AND status = 'pending' AND id NOT IN
+                (SELECT id FROM script_reviews WHERE user_id = @user_id AND status = 'pending' ORDER BY id DESC LIMIT @maxPending)`)
+                .run({ user_id: review.user_id, maxPending });
+            return this.getReview(Number(info.lastInsertRowid)) as ScriptReview;
+        })();
+    }
+
+    decideReview(id: number, status: ReviewStatus, decidedBy: number) {
+        this.db.prepare("UPDATE script_reviews SET status = ?, decided_at = ?, decided_by = ? WHERE id = ?").run(status, Date.now(), decidedBy, id);
+    }
+
+    listUnmailedReviews(): ScriptReview[] {
+        return this.db.prepare("SELECT * FROM script_reviews WHERE status = 'pending' AND emailed_at IS NULL ORDER BY id").all() as ScriptReview[];
+    }
+
+    markReviewsMailed(ids: number[], now: number) {
+        const mark = this.db.prepare("UPDATE script_reviews SET emailed_at = ? WHERE id = ?");
+        this.db.transaction(() => { for (const id of ids) mark.run(now, id); })();
     }
 
     // Audit log

@@ -9,6 +9,7 @@ import { splitKey } from "./merge.js";
 import {
     isEntityId, isShareableAttribute, isShareableNoteId, isShareableNoteType, LOCAL_ATTRIBUTE_PREFIX
 } from "./snapshot.js";
+import { markWrittenByOthers } from "./state.js";
 
 export interface ApplyOptions {
     rootNoteId: string;
@@ -118,6 +119,7 @@ function writeContent(note: BNote, content: Uint8Array) {
     if (note.isProtected) {
         throw new Error("The note is protected.");
     }
+    markWrittenByOthers(note.noteId);
     note_service.saveRevisionIfNeeded(note);
     note.setContent(sanitizeContent(note, content));
     emitWritten("notes", note);

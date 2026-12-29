@@ -18,7 +18,7 @@ let base: string;
 
 async function startGateway(env: Record<string, string> = {}) {
     // These tests cover sign-in without a second factor; mfa.spec.ts covers the default policy.
-    gateway = createGateway(loadConfig({ DATA_DIR: dataDir, TRILIUM_SERVER_MAIN: FAKE_TRILIUM, INSTANCE_START_TIMEOUT: "20", ...env }), { env: { MFA_POLICY: "optional" } });
+    gateway = createGateway(loadConfig({ DATA_DIR: dataDir, TRILIUM_SERVER_MAIN: FAKE_TRILIUM, SANDBOX_HELPER: "/none", INSTANCE_START_TIMEOUT: "20", ...env }), { env: { MFA_POLICY: "optional" } });
     await new Promise<void>((resolve) => gateway.server.listen(0, "127.0.0.1", resolve));
     const address = gateway.server.address() as net.AddressInfo;
     base = `http://127.0.0.1:${address.port}`;
@@ -167,23 +167,6 @@ describe("signing in", () => {
         expect(echo.plusVersion).toBe(JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version);
         expect(echo.cookie ?? "").not.toContain("tplus_");
         expect(echo.forwardedFor).toBe("127.0.0.1");
-    });
-
-    it("leaves backend scripting to each user's config.ini unless the gateway's environment sets it", async () => {
-        const signIn = async () => {
-            const user = new Client(base);
-            await user.submit("/plus/login", "/plus/login", { email: OWNER.email, password: OWNER.password });
-            return await (await user.get("/api/notes/root", "application/json")).json() as Record<string, string | null>;
-        };
-        let echo = await signIn();
-        expect(echo.scripting).toBeNull();
-        expect(echo.sqlConsole).toBeNull();
-
-        await gateway.close();
-        await startGateway({ TRILIUM_SECURITY_BACKEND_SCRIPTING_ENABLED: "true", TRILIUM_SECURITY_SQL_CONSOLE_ENABLED: "true" });
-        echo = await signIn();
-        expect(echo.scripting).toBe("true");
-        expect(echo.sqlConsole).toBe("true");
     });
 
     it("creates a database only for a new user, and reopens the notes of one who asked Trilium to start over", async () => {

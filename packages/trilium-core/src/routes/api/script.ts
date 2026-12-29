@@ -3,9 +3,11 @@
 import type { Request } from "../../http_interface";
 
 import becca from "../../becca/becca.js";
+import type BNote from "../../becca/entities/bnote.js";
 import attributeService from "../../services/attributes.js";
 import { getLog } from "../../services/log.js";
 import { getPlatform } from "../../services/platform.js";
+import { announceHeldScript } from "../../services/script_guard.js";
 import scriptService, { type Bundle, describeScriptFailure } from "../../services/script.js";
 import syncService from "../../services/sync.js";
 import { assertScriptingEnabled } from "../../services/scripting_guard.js";
@@ -74,15 +76,25 @@ function getBundlesWithLabel(label: string, value?: string) {
     const bundles: Bundle[] = [];
 
     for (const note of notes) {
-        const bundle = scriptService.getScriptBundleForFrontend(note);
-
-        /* v8 ignore next -- a root frontend script note always yields a bundle */
+        const bundle = getBundleUnlessHeld(note);
         if (bundle) {
             bundles.push(bundle);
         }
     }
 
     return bundles;
+}
+
+/** A held script is left out, so that the other ones of a list still run. */
+function getBundleUnlessHeld(note: BNote) {
+    try {
+        return scriptService.getScriptBundleForFrontend(note);
+    } catch (e) {
+        if (announceHeldScript(e)) {
+            return undefined;
+        }
+        throw e;
+    }
 }
 
 function getStartupBundles(req: Request) {
@@ -122,9 +134,7 @@ function getRelationBundles(req: Request<{ noteId: string, relationName: string 
             continue;
         }
 
-        const bundle = scriptService.getScriptBundleForFrontend(note);
-
-        /* v8 ignore next -- a root frontend script note always yields a bundle */
+        const bundle = getBundleUnlessHeld(note);
         if (bundle) {
             bundles.push(bundle);
         }

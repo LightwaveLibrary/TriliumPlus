@@ -8,6 +8,7 @@
   "scripts": {
     "start": "node src/main.ts",
     "dev": "node --watch src/main.ts",
+    "sandbox:build": "cc -O2 -Wall -Wextra -Werror -static -o sandbox/triliumplus-sandbox sandbox/sandbox.c",
     "test": "vitest",
     "typecheck": "tsc -p tsconfig.json"
   },

@@ -8,6 +8,7 @@ import {
 } from "./index.js";
 import { SHARED_COLOR } from "./share_sync.js";
 import { isShareableAttribute } from "./snapshot.js";
+import { isWrittenByOthers } from "./state.js";
 
 const LATER = "2999-01-01 00:00:00.000Z";
 const EARLIER = "2001-01-01 00:00:00.000Z";
@@ -670,6 +671,20 @@ describe("collaboration", () => {
         expect(get(childId).hasLabel("run")).toBe(false);
         expect(get(childId).getContent()).not.toMatch(/script|onerror/);
         expect(get("_hidden").title).not.toBe("Taken");
+    });
+
+    it("remembers whose code a note holds, also after the share ended", async () => {
+        const { folder, child } = await shareFolder();
+        expect([ folder, child ].some(({ noteId }) => isWrittenByOthers(noteId))).toBe(false);
+
+        hub.change({ key: `content:${child.noteId}`, text: "<p>theirs</p>" });
+        await service.sync();
+        expect(isWrittenByOthers(child.noteId)).toBe(true);
+        expect(isWrittenByOthers(folder.noteId)).toBe(false);
+
+        hub.shares = [];
+        await service.sync();
+        expect(isWrittenByOthers(child.noteId)).toBe(true);
     });
 
     it("refuses a shared folder that names a private note as its root", async () => {

@@ -37,6 +37,26 @@ export interface HubState {
     shares: HubShare[];
 }
 
+export type ReviewStatus = "pending" | "approved" | "declined";
+
+/** Something that a script does and that an administrator has to know of. */
+export interface ScriptFinding {
+    severity: "high" | "medium";
+    message: string;
+    /** The title of the note that holds the code. */
+    note: string;
+    line: number | null;
+    excerpt: string;
+}
+
+export interface ScriptSubmission {
+    hash: string;
+    env: "backend" | "frontend";
+    title: string;
+    sources: { title: string; code: string }[];
+    findings: ScriptFinding[];
+}
+
 /** A refusal of the gateway, with its HTTP status and a message for the user. */
 export class HubError extends Error {
     constructor(readonly status: number, message: string) {
@@ -129,6 +149,18 @@ export class HubClient {
 
     deleteComment(shareId: string, commentId: string) {
         return this.json("DELETE", `/shares/${shareId}/comments/${encodeURIComponent(commentId)}`);
+    }
+
+    /** What the administrators decided about the scripts of the user, by the hash of each. */
+    async getScriptDecisions() {
+        const { decisions } = await this.json<{ decisions: Record<string, ReviewStatus> }>("GET", "/scripts");
+        return decisions;
+    }
+
+    /** Asks the administrators to approve a script, and resolves to what they decided so far. */
+    async submitScript(script: ScriptSubmission) {
+        const { status } = await this.json<{ status: ReviewStatus }>("POST", "/scripts", script);
+        return status;
     }
 
     private async json<T = unknown>(

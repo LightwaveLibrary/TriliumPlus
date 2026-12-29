@@ -37,6 +37,8 @@ describe("HubClient", () => {
         await hub.waitForChange(7, new AbortController().signal);
         await hub.getComments("s", "note1");
         await hub.addComment("s", "note1", "Hello");
+        await hub.getScriptDecisions();
+        await hub.submitScript({ hash: "h", env: "backend", title: "x", sources: [], findings: [] });
         await hub.deleteComment("s", "c1");
         expect(await hub.takeChangesToTell()).toEqual([]);
         await hub.leaveShare("s");
@@ -54,6 +56,8 @@ describe("HubClient", () => {
             "GET /wait?version=7",
             "GET /shares/s/notes/note1/comments",
             `POST /shares/s/notes/note1/comments {"text":"Hello"}`,
+            "GET /scripts",
+            `POST /scripts {"hash":"h","env":"backend","title":"x","sources":[],"findings":[]}`,
             "DELETE /shares/s/comments/c1",
             "POST /changes-notice",
             "POST /shares/s/leave",

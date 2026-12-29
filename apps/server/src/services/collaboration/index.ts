@@ -23,11 +23,15 @@ export function isCollaborationAvailable() {
     return !!process.env.TRILIUM_COLLABORATION_URL && !!process.env.TRILIUM_COLLABORATION_TOKEN;
 }
 
-/** Keeps the notes that people of the organization work on together up to date. */
-export function startCollaboration() {
+/**
+ * Keeps the notes that people of the organization work on together up to date.
+ *
+ * @param onChange runs when the gateway tells of a change, which can be one of something else.
+ */
+export function startCollaboration(onChange?: () => Promise<void>) {
     const { TRILIUM_COLLABORATION_URL: url, TRILIUM_COLLABORATION_TOKEN: token } = process.env;
     if (url && token && !service) {
-        service = new CollaborationService(new HubClient(url, token));
+        service = new CollaborationService(new HubClient(url, token), onChange);
         service.start();
     }
 }
@@ -47,7 +51,10 @@ export class CollaborationService {
     /** The run that is going on, after which the next one starts. */
     private running: Promise<void> = Promise.resolve();
 
-    constructor(private readonly hub: HubClient) {}
+    constructor(
+        private readonly hub: HubClient,
+        private readonly onChange: () => Promise<void> = async () => {}
+    ) {}
 
     start() {
         cls.init(() => getSql().transactional(() => createTables()));
@@ -151,6 +158,7 @@ export class CollaborationService {
                     : (await this.hub.waitForChange(version, signal)).version;
                 if (next !== version) {
                     version = next;
+                    await this.onChange();
                     await this.sync();
                     ws.sendMessageToAllClients({ type: "collaboration-changed" });
                     // After the sync, so that the notes to open are here.

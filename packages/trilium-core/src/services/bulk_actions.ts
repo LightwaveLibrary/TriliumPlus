@@ -150,7 +150,11 @@ const ACTION_HANDLERS: ActionHandlerMap = {
             note: note,
             script: scriptBody,
             html: "",
-            allNotes: [note]
+            allNotes: [note],
+            // The note is what the script works on, not where its code comes from.
+            sources: [ {
+                noteId: null, title: note.title, kind: "javascript", code: action.script
+            } ]
         });
     }
 } as const;

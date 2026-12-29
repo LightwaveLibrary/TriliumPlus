@@ -10,6 +10,7 @@ import Collapsible from "../../react/Collapsible";
 import FormToggle from "../../react/FormToggle";
 import HelpButton from "../../react/HelpButton";
 import { useTriliumOptionBool } from "../../react/hooks/options";
+import LinkButton from "../../react/LinkButton";
 import OptionsPageHeader from "./components/OptionsPageHeader";
 import RestartAction from "./components/RestartAction";
 
@@ -111,6 +112,15 @@ function WhereToEnableHint({ configKey, envVar }: { configKey: string; envVar: s
 
     return (
         <CardSection>
+            {configKey === "backendScriptingEnabled" && (
+                <p>
+                    {t("security.triliumplus_hint")}{" "}
+                    <LinkButton
+                        text={t("global_menu.account")}
+                        onClick={() => window.location.assign("/plus/account#scripts")}
+                    />
+                </p>
+            )}
             <Collapsible title={t("security.how_to_enable")}>
                 <p>{t("security.server_config_hint")}</p>
                 <CodeBlock mimeType="text/x-ini" code={`[Security]\n${configKey}=true`} />

@@ -162,9 +162,16 @@ export function shutdownImageWorkers() {
     started -= idle.length;
     idle.forEach((pooled) => {
         pooled.stopped = true;
-        pooled.worker.kill();
+        stopWorker(pooled.worker);
     });
     idle.length = 0;
+}
+
+/** A sandbox can refuse the signal. A worker that loses its channel exits once it is idle. */
+function stopWorker(worker: ChildProcess) {
+    if (!worker.kill() && worker.connected) {
+        worker.disconnect();
+    }
 }
 
 /**
@@ -294,7 +301,7 @@ function forgetIdle(worker: PooledWorker) {
 function retire(worker: PooledWorker) {
     started--;
     worker.stopped = true;
-    worker.worker.kill();
+    stopWorker(worker.worker);
 
     const next = waiting.shift();
 
