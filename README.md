@@ -32,7 +32,7 @@ A four-minute tutorial video is built in, under **Watch the tutorial** below the
 
 ### Add apps from the App Library
 
-The [App Library](https://magazinebrute.github.io/triliumplus-library/) is a public collection of small apps that live inside your notes. To add one, right-click a note, choose **Import into note** and pick **App Library**. The first three are:
+The [App Library](https://lightwavelibrary.github.io/triliumplus-library/) is a public collection of small apps that live inside your notes. To add one, right-click a note, choose **Import into note** and pick **App Library**. The first three are:
 
 - **Bindery** arranges notes as shelves, books, chapters and pages that you can search and print.
 - **Glucose Tracker** logs blood glucose readings and shows averages. It doesn't give medical advice.
@@ -40,11 +40,11 @@ The [App Library](https://magazinebrute.github.io/triliumplus-library/) is a pub
 
 <img src="./docs/triliumplus/bindery.png" alt="The Bindery app, with books on shelves named Start here and Home" width="800">
 
-Anyone with a GitHub account can [share an app](https://magazinebrute.github.io/triliumplus-library/).
+Anyone with a GitHub account can [share an app](https://lightwavelibrary.github.io/triliumplus-library/).
 
 **Use library apps at your own risk.** They are made by their authors and come with no guarantee. An app that uses JavaScript runs with your access, so a harmful one could read, change or delete your notes. Back up first, and read the [App Library guide](./docs/User%20Guide/User%20Guide/Basic%20Concepts%20and%20Features/Import%20%26%20Export/App%20Library.md).
 
-The [releases page](https://github.com/magazinebrute/trilliumplus/releases) lists the changes in every version.
+The [releases page](https://github.com/LightwaveLibrary/triliumplus/releases) lists the changes in every version.
 
 ## What TriliumPlus adds
 
@@ -121,7 +121,7 @@ volumes:
 
 **Backups:** everything is in `/data`: the accounts, each person's notes under `users/`, the shared notes and comments, and the key that encrypts stored secrets. Stop the container, copy the whole folder, and start it again. If you set `SECRET_KEY` yourself, keep a copy of it too.
 
-**Updates:** back up first, then pull the new image and recreate the container with the same volume and settings. Reload any page that was open. The [releases](https://github.com/magazinebrute/trilliumplus/releases) list each version, and **About Trilium Notes** in the app's menu shows the one you have installed.
+**Updates:** back up first, then pull the new image and recreate the container with the same volume and settings. Reload any page that was open. The [releases](https://github.com/LightwaveLibrary/triliumplus/releases) list each version, and **About Trilium Notes** in the app's menu shows the one you have installed.
 
 ## Roles
 
@@ -185,8 +185,8 @@ The gateway in [`apps/gateway`](./apps/gateway) handles accounts, sign-in and th
 You need Node.js 22.18 or later and pnpm.
 
 ```bash
-git clone https://github.com/magazinebrute/trilliumplus.git
-cd trilliumplus
+git clone https://github.com/LightwaveLibrary/triliumplus.git
+cd triliumplus
 pnpm install
 pnpm server:build     # builds the Trilium that the gateway starts for each user
 pnpm gateway:start    # http://localhost:8080
@@ -195,7 +195,7 @@ pnpm gateway:test
 
 Pushing a tag such as `plus-v0.1.0` tests the gateway and publishes the image. See the [gateway README](./apps/gateway/README.md) for how it is built, and Trilium's [developer guide](./docs/Developer%20Guide/Developer%20Guide) for the rest of the code.
 
-Report problems with accounts, sign-in, the admin pages or installation in [this repository's issues](https://github.com/magazinebrute/trilliumplus/issues). Report security problems privately, as the [security policy](./SECURITY.md) describes. If a problem also happens in plain Trilium, report it to [the Trilium project](https://github.com/TriliumNext/Trilium/issues).
+Report problems with accounts, sign-in, the admin pages or installation in [this repository's issues](https://github.com/LightwaveLibrary/triliumplus/issues). Report security problems privately, as the [security policy](./SECURITY.md) describes. If a problem also happens in plain Trilium, report it to [the Trilium project](https://github.com/TriliumNext/Trilium/issues).
 
 ## Credits
 
