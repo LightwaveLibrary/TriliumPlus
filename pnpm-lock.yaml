@@ -676,6 +676,9 @@ importers:
       '@openrouter/ai-sdk-provider':
         specifier: 3.1.0
         version: 3.1.0(ai@7.1.14(zod@4.6.7))(zod@4.6.7)
+      acorn:
+        specifier: 8.18.0
+        version: 8.18.0
       ai:
         specifier: 7.1.14
         version: 7.1.14(zod@4.6.7)
@@ -7427,7 +7430,7 @@ packages:
     resolution: {integrity: sha512-/kVP2U8z596Ia0gwFrwyIeo74ta5aVmSeU1FfAUMAmcEP5EP7zydmag3SLiN64NaRKef3lxsq7i/g7ltJQDGow==}
     engines: {node: '>=4.0'}
     peerDependencies:
-      debug: '*'
+      debug: '>=3.2.7'
     peerDependenciesMeta:
       debug:
         optional: true

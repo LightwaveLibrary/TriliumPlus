@@ -31,7 +31,7 @@ beforeEach(async () => {
     dataDir = mkdtempSync(path.join(tmpdir(), "tplus-collab-"));
     sent = [];
     elapsed = 0;
-    gateway = createGateway(loadConfig({ DATA_DIR: dataDir, TRILIUM_SERVER_MAIN: FAKE_TRILIUM, INSTANCE_START_TIMEOUT: "20" }), {
+    gateway = createGateway(loadConfig({ DATA_DIR: dataDir, TRILIUM_SERVER_MAIN: FAKE_TRILIUM, SANDBOX_HELPER: "/none", INSTANCE_START_TIMEOUT: "20" }), {
         env: { MFA_POLICY: "optional", SMTP_HOST: "mail.example.org", SMTP_FROM: "notes@example.org" },
         sendMail: async (_settings, message) => { sent.push(message); },
         now: () => Date.now() + elapsed

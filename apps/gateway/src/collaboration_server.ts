@@ -4,7 +4,8 @@ import type { AddressInfo } from "node:net";
 
 import type { ChangeNotices } from "./change_notices.ts";
 import { type Access, type Change, CollaborationError, type CollaborationStore, type Member, type PeopleDirectory, type ShareView } from "./collaboration.ts";
-import { hashToken, newToken } from "./db.ts";
+import { hashToken, newToken, type ReviewStatus } from "./db.ts";
+import { ReviewError } from "./script_reviews.ts";
 
 /** As large as the largest content that Trilium stores. */
 const MAX_CONTENT = "400mb";
@@ -20,6 +21,11 @@ export interface CollaborationServerOptions {
     audit(action: string, userId: number, detail: string): void;
     /** Sends each new person the link to their invitation. Resolves to whether the emails went out. */
     invite(share: ShareView, invited: Member[]): Promise<boolean>;
+    /** The scripts of the person that an administrator has to approve. */
+    scripts: {
+        submit(userId: number, body: unknown): ReviewStatus;
+        decisions(userId: number): Record<string, ReviewStatus>;
+    };
     /** Where an invited person answers, for the owner to pass on without email. */
     invitationUrl(share: ShareView): string;
 }
@@ -66,7 +72,7 @@ export class CollaborationServer {
     }
 
     private buildApp() {
-        const { store, people, notices, audit, invite, invitationUrl } = this.options;
+        const { store, people, notices, audit, invite, invitationUrl, scripts } = this.options;
         const app = express();
         app.disable("x-powered-by");
 
@@ -98,6 +104,14 @@ export class CollaborationServer {
 
         app.post("/changes-notice", (req: Req, res) => {
             res.json({ changes: notices.takeForBell(user(req)) });
+        });
+
+        app.get("/scripts", (req: Req, res) => {
+            res.json({ decisions: scripts.decisions(user(req)) });
+        });
+
+        app.post("/scripts", json, (req: Req, res) => {
+            res.json({ status: scripts.submit(user(req), req.body) });
         });
 
         app.post("/shares", json, async (req: Req, res) => {
@@ -166,7 +180,7 @@ export class CollaborationServer {
         });
 
         app.use((error: unknown, _req: Request, res: Response, _next: NextFunction) => {
-            const status = error instanceof CollaborationError ? error.status : (error as { status?: number }).status ?? 500;
+            const status = error instanceof CollaborationError || error instanceof ReviewError ? error.status : (error as { status?: number }).status ?? 500;
             if (status >= 500) console.error("[collaboration]", error);
             if (!res.headersSent) res.status(status).json({ message: status >= 500 ? "The gateway failed." : (error as Error).message });
         });

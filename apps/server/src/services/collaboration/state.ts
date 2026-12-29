@@ -33,6 +33,34 @@ export function createTables() {
         content BLOB NOT NULL
     )`);
     sql.execute("DELETE FROM collaboration_contents");
+    createWrittenByOthersTable();
+}
+
+/**
+ * Lists the notes whose content came from other people. It outlives the share, since the code of another
+ * person stays that when the share ends.
+ */
+function createWrittenByOthersTable() {
+    const sql = getSql();
+    if (sql.getValue("SELECT 1 FROM sqlite_master WHERE name = 'collaboration_written_by_others'")) {
+        return;
+    }
+    sql.execute(/*sql*/`CREATE TABLE collaboration_written_by_others (
+        noteId TEXT PRIMARY KEY NOT NULL
+    )`);
+    // It isn't known who wrote the notes that were shared before there was a list.
+    sql.execute(/*sql*/`INSERT OR IGNORE INTO collaboration_written_by_others (noteId)
+        SELECT substr(key, 6) FROM collaboration_entities WHERE key LIKE 'note:%'`);
+}
+
+export function markWrittenByOthers(noteId: string) {
+    getSql().execute(
+        "INSERT OR IGNORE INTO collaboration_written_by_others (noteId) VALUES (?)", [ noteId ]);
+}
+
+export function isWrittenByOthers(noteId: string) {
+    return !!getSql().getValue(
+        "SELECT 1 FROM collaboration_written_by_others WHERE noteId = ?", [ noteId ]);
 }
 
 export function getShareStates() {

@@ -561,7 +561,9 @@
     "db_not_initialized_server": "DB not initialized, please visit setup page - http://[your-server-host]:{{port}} to see instructions on how to initialize Trilium."
   },
   "script": {
-    "wrong-environment": "Cannot execute note \"{{- noteTitle}}\" ({{- noteId}}). This is a {{- actualEnv}} script, but execution was attempted in the {{- expectedEnv}}."
+    "wrong-environment": "Cannot execute note \"{{- noteTitle}}\" ({{- noteId}}). This is a {{- actualEnv}} script, but execution was attempted in the {{- expectedEnv}}.",
+    "held": "The script \"{{- title}}\" didn't run. The safety check found something in it, so an administrator was asked to approve it first.",
+    "declined": "The script \"{{- title}}\" didn't run, because an administrator declined it. If you change it, it is checked again."
   },
   "search": {
     "error": {

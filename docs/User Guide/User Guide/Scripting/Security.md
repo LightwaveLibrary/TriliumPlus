@@ -13,3 +13,24 @@ To activate any of them, there are three variants:
     *   This works by setting a separate configuration file in the <a class="reference-link" href="../Installation%20%26%20Setup/Data%20directory.md">Data directory</a>.
 *   In [config.ini](../Advanced%20Usage/Configuration%20\(config.ini%20or%20environment%20variables\).md), set the corresponding option under the `Security` group.
 *   Or use environment variables (e.g. `TRILIUM_SECURITY_BACKEND_SCRIPTING_ENABLED=true`).
+
+## In TriliumPlus
+
+When Trilium runs for an organization through TriliumPlus, the Trilium of each person is kept apart from the others. The scripts of one person can read and change the notes of that person, but not the notes of anybody else. The options above do not apply; instead, each person decides for their own notes:
+
+1.  Open _Account and security_ from the main menu.
+2.  Under _Server scripts_, tick _Run server scripts in my notes_ and press _Save_.
+3.  Reload Trilium.
+
+The switch is missing if the administrators turned server scripts on or off for everybody, or if the server is not able to keep people apart. The page displays the reason.
+
+### Scripts that need an approval
+
+Each backend script is checked before it runs. If the check finds something suspicious, such as access to the network, to files of the server or to passwords, the script does not run and a message says so. The administrators receive an email with what was found and can read the code. Once one of them approves it, the script runs the next time it is started.
+
+*   An approval is only for the exact code that was approved. A script that is changed afterwards is checked again.
+*   The decisions are listed under _Server scripts_ on the _Account and security_ page.
+*   Frontend scripts run in the browser and are not checked, except for code that another person wrote or changed in a note used for <a class="reference-link" href="../Advanced%20Usage/Collaborating%20with%20other%20people.md">Collaborating with other people</a>. Such code always needs an approval.
+
+> [!WARNING]
+> The check looks for known risks and is not able to prove that a script is harmless. Only run scripts from people you trust, as a script can read all your own notes and send them elsewhere.

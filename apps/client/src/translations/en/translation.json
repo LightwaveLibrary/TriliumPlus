@@ -2539,6 +2539,7 @@
     "lan_access_label": "Allow web and network access",
     "lan_access_description": "Serves the app, shared notes and live updates over HTTP — reachable from a browser on this computer and from other devices on your network. When off, only local integrations (web clipper, MCP, ETAPI) remain reachable.",
     "how_to_enable": "How to enable",
+    "triliumplus_hint": "In TriliumPlus, each person turns server scripts on for their own notes:",
     "server_config_hint": "Add the following to your config.ini file:",
     "server_env_hint": "Or set the following environment variable:",
     "restart_required": "Restart required for this change to take effect.",

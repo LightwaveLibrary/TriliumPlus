@@ -23,6 +23,8 @@ import { createReactiveOidcMiddleware } from "./services/open_id.js";
 import { startSecondFactor, takeResetWords } from "./services/second_factor.js";
 import { setupSecondFactor } from "./services/setup_second_factor.js";
 import { startCollaboration } from "./services/collaboration/index.js";
+import { instanceGuard } from "./services/instance_guard.js";
+import { refreshScriptDecisions, startScriptReview } from "./services/script_review/index.js";
 import { startSoftwareUpdateCheck } from "./services/software_update.js";
 import { RESOURCE_DIR } from "./services/resource_dir.js";
 import utils, { getResourceDir, isDev } from "./services/utils.js";
@@ -37,6 +39,11 @@ export default async function buildApp() {
     // The client source dir in dev, where `dist/public` is not rebuilt; the built `public` dir otherwise.
     const publicAssetsDir = path.join(getClientDir(), "assets");
     const assetsDir = RESOURCE_DIR;
+
+    // First, so that nothing answers a request that doesn't come through the gateway.
+    app.use(instanceGuard);
+    // Before anything can run a script.
+    await startScriptReview();
 
     app.use((req, res, next) => {
         // set CORS headers
@@ -182,7 +189,7 @@ export default async function buildApp() {
         notifications.startNotifications();
         reminders.startReminders();
         startSoftwareUpdateCheck();
-        startCollaboration();
+        startCollaboration(refreshScriptDecisions);
     });
 
     erase.startScheduledCleanup();

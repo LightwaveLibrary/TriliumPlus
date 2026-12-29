@@ -12,8 +12,8 @@ import {
 } from "./snapshot.js";
 import {
     type Base, clearStash, deleteShareState, getNoteIdsOfOtherShares, getShareStates,
-    getStashedContent, hasStashedContent, loadBase, saveBase, saveShareState, type ShareState,
-    stashContent
+    getStashedContent, hasStashedContent, loadBase, markWrittenByOthers, saveBase,
+    saveShareState, type ShareState, stashContent
 } from "./state.js";
 
 /** The color that a shared folder gets, which sets it apart from the personal ones. */
@@ -224,6 +224,8 @@ function keepReplacedContents(
         const note = content && becca.getNote(key.slice("content:".length));
         if (content && note && noteIds.has(note.noteId)) {
             const ownContent = note.getContent();
+            // The user can restore this version later.
+            markWrittenByOthers(note.noteId);
             note.setContent(sanitizeContent(note, content));
             note.saveRevision({ description: t("collaboration.revision-theirs") });
             note.setContent(ownContent);

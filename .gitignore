@@ -70,3 +70,5 @@ apps/edit-docs/output.zip
 
 # TriliumPlus gateway local data
 apps/gateway/data/
+# Built from sandbox.c by `pnpm run sandbox:build`
+apps/gateway/sandbox/triliumplus-sandbox

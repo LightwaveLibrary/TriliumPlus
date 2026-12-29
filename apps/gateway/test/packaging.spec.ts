@@ -54,6 +54,12 @@ describe("container and Virtualmin packaging", () => {
         expect(app.ready).toEqual(["node", "/app/gateway/src/healthcheck.ts"]);
     });
 
+    it("puts the isolation helper where the gateway looks for it", () => {
+        const helper = path.relative(path.join(root, "../.."), loadConfig({}).sandboxHelper);
+        expect(helper).toBe("apps/gateway/sandbox/triliumplus-sandbox");
+        expect(source("Containerfile")).toContain(" /app/gateway/sandbox/triliumplus-sandbox\n");
+    });
+
     it("keeps the Virtualmin data volume where the image stores its data", () => {
         const app = json("virtualmin/triliumplus.json").variants[0].components[0];
         const containerfile = source("Containerfile");

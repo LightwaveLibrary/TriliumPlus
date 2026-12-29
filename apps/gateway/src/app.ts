@@ -15,6 +15,8 @@ import { Mailer, SMTP_ENV, type SendMail, sendWithNodemailer, type SmtpField } f
 import { hashPassword, passwordProblem, verifyPassword } from "./passwords.ts";
 import { proxyHttp, proxyUpgrade } from "./proxy.ts";
 import { RateLimiter } from "./rate_limit.ts";
+import { Sandbox } from "./sandbox.ts";
+import { ReviewError, ScriptReviews } from "./script_reviews.ts";
 import { SecretBox } from "./secrets.ts";
 import { matchTotp, newRecoveryCodes, newTotpSecret, normalizeRecoveryCode, qrSvg, sixDigitCode } from "./totp.ts";
 import { NoteStatsReader, UsageTracker } from "./usage.ts";
@@ -71,8 +73,10 @@ export interface GatewayDeps {
     /** Replaces the SMTP transport, for tests. */
     sendMail?: SendMail;
     env?: NodeJS.ProcessEnv;
-    /** The clock of the notices about changes, for tests. */
+    /** The clock of the notices about changes and of the reports about scripts, for tests. */
     now?: () => number;
+    /** Replaces the isolation of the Triliums, for tests. */
+    sandbox?: Promise<Sandbox | undefined>;
 }
 
 type Req = Request & { plus?: Locals };
@@ -85,6 +89,7 @@ export interface Gateway {
     collaboration: CollaborationStore;
     collaborationServer: CollaborationServer;
     notices: ChangeNotices;
+    scriptReviews: ScriptReviews;
     usage: UsageTracker;
     mailer: Mailer;
     box: SecretBox;
@@ -176,6 +181,13 @@ export function createGateway(config: GatewayConfig, deps: GatewayDeps = {}): Ga
             await mailer.sendMail({ to: person.email, subject: `TriliumPlus: ${subject}`, text });
         }
     }, deps.now);
+    const scriptReviews = new ScriptReviews({
+        db,
+        canSendEmail: () => mailer.configured(),
+        sendEmail: (person, subject, text) => mailer.sendMail({ to: person.email, subject: `TriliumPlus: ${subject}`, text }),
+        siteUrl: (userId) => config.publicUrl ?? siteUrls.get(userId) ?? "",
+        wakeUser: (userId) => collaboration.wakeUser(userId)
+    }, deps.now);
     const collaborationServer = new CollaborationServer({
         store: collaboration,
         people,
@@ -185,6 +197,14 @@ export function createGateway(config: GatewayConfig, deps: GatewayDeps = {}): Ga
             db.audit(action, user, user, null, detail);
         },
         invitationUrl: (share) => invitationUrl(share),
+        scripts: {
+            submit: (userId, body) => {
+                const user = db.getUser(userId);
+                if (!user) throw new ReviewError(401, "Not signed in.");
+                return scriptReviews.submit(user, body);
+            },
+            decisions: (userId) => scriptReviews.decisions(userId)
+        },
         invite: async (share, invited) => {
             if (!mailer.configured() || !invited.length) return false;
             const sent = await Promise.allSettled(invited.map((person) => mailer.sendMail({
@@ -199,13 +219,48 @@ export function createGateway(config: GatewayConfig, deps: GatewayDeps = {}): Ga
             return sent.every((result) => result.status === "fulfilled");
         }
     });
+    /** Why the Triliums are not isolated from each other, once that is known. */
+    let isolationProblem: string | undefined;
+    const sandbox = deps.sandbox ?? Sandbox.create({ helper: config.sandboxHelper, dataDir: config.dataDir, triliumMain: config.triliumMain })
+        .catch((error: unknown) => {
+            isolationProblem = error instanceof Error ? error.message : String(error);
+            console.error(`[gateway] users' Triliums are NOT isolated from each other, so backend scripts and the SQL console stay off. ${isolationProblem}`);
+            return undefined;
+        });
+
+    /**
+     * Whether the backend scripts of a person run. The variable of the gateway decides for everyone, then the
+     * owner's setting, then the person. Without isolation they never run, because a script could read the
+     * notes of everybody.
+     */
+    function scripting(user: User): views.ScriptingState {
+        const variable = config.instanceEnv.TRILIUM_SECURITY_BACKEND_SCRIPTING_ENABLED?.toLowerCase();
+        if (isolationProblem) return { isOn: false, fixedBy: "isolation" };
+        if (variable) return { isOn: variable === "true" || variable === "1", fixedBy: "server" };
+        if (!scriptingAllowed()) return { isOn: false, fixedBy: "owner" };
+        return { isOn: !!user.is_scripting };
+    }
+    const scriptingAllowed = () => db.getSetting("scripts.allowed") !== "no";
+
+    async function instanceEnv(userId: number): Promise<Record<string, string>> {
+        const isIsolated = !!await sandbox;
+        const user = db.getUser(userId);
+        const sqlConsole = config.instanceEnv.TRILIUM_SECURITY_SQL_CONSOLE_ENABLED;
+        return {
+            ...await collaborationServer.instanceEnv(userId),
+            // Always set, so that a `config.ini` that a script wrote decides nothing.
+            TRILIUM_SECURITY_BACKEND_SCRIPTING_ENABLED: String(isIsolated && !!user && scripting(user).isOn),
+            TRILIUM_SECURITY_SQL_CONSOLE_ENABLED: isIsolated && sqlConsole ? sqlConsole : "false"
+        };
+    }
+
     const instances = new InstanceManager({
         dataDir: config.dataDir,
         triliumMain: config.triliumMain,
         idleMinutes: config.idleMinutes,
         startTimeoutSeconds: config.instanceStartTimeoutSeconds,
-        instanceEnv: config.instanceEnv,
-        userEnv: (userId) => collaborationServer.instanceEnv(userId),
+        userEnv: instanceEnv,
+        sandbox,
         version: config.version
     });
     const loginLimiter = new RateLimiter();
@@ -720,14 +775,18 @@ export function createGateway(config: GatewayConfig, deps: GatewayDeps = {}): Ga
         listed: "Others can find you when they share a note.",
         unlisted: "You're no longer in the list of people to share notes with.",
         "changes-emailed": "You'll get an email when others change notes you share.",
-        "changes-not-emailed": "You won't get emails about changed notes any more."
+        "changes-not-emailed": "You won't get emails about changed notes any more.",
+        "scripts-on": "Server scripts are on for your notes. Reload your notes to use them.",
+        "scripts-off": "Server scripts are off for your notes."
     };
 
-    plus.get("/account", requireUser, (req: Req, res) => {
+    plus.get("/account", requireUser, async (req: Req, res) => {
+        await sandbox;
         const ok = req.query.ok === "recovery"
             ? `You signed in with a recovery code. ${Number(req.query.left) || 0} are left; make new ones below if you're running low.`
             : ACCOUNT_MESSAGES[String(req.query.ok)];
-        res.send(views.accountPage(me(req), db.listSessions(req.plus!.user!.id), req.plus!.session!.id_hash, mfaSummary(req.plus!.user!), { ok }, collaboration.listInvitations(req.plus!.user!.id)));
+        res.send(views.accountPage(me(req), db.listSessions(req.plus!.user!.id), req.plus!.session!.id_hash, mfaSummary(req.plus!.user!), { ok }, collaboration.listInvitations(req.plus!.user!.id),
+            { state: scripting(req.plus!.user!), reviews: db.listReviews(req.plus!.user!.id, 20) }));
     });
 
     // The link of an invitation email. It works only for the person who was invited, once signed in.
@@ -766,6 +825,20 @@ export function createGateway(config: GatewayConfig, deps: GatewayDeps = {}): Ga
         res.redirect(303, `/plus/account?ok=${isEmailed ? "changes-emailed" : "changes-not-emailed"}`);
     });
 
+    plus.post("/account/scripts", requireUser, async (req: Req, res) => {
+        const user = req.plus!.user!;
+        await sandbox;
+        if (scripting(user).fixedBy) return res.redirect(303, "/plus/account");
+        const isOn = field(req, "scripts") === "1";
+        if (isOn !== !!user.is_scripting) {
+            db.setScripting(user.id, isOn);
+            db.audit(isOn ? "scripts-turned-on" : "scripts-turned-off", user, user, req.ip ?? null);
+            // Trilium reads the setting when it starts, which the next request makes it do.
+            await instances.stop(user.id);
+        }
+        res.redirect(303, `/plus/account?ok=${isOn ? "scripts-on" : "scripts-off"}`);
+    });
+
     plus.post("/account/password", requireUser, async (req: Req, res) => {
         const user = req.plus!.user!;
         const password = field(req, "password");
@@ -793,10 +866,11 @@ export function createGateway(config: GatewayConfig, deps: GatewayDeps = {}): Ga
         const running = new Map(instances.status().map((s) => [s.userId, { lastActivity: s.lastActivity }]));
         const users = db.listUsers();
         const mfa = new Map(users.map((u) => { const m = methods(u); return [u.id, { totp: m.hasTotp, email: m.hasEmail }]; }));
-        return views.adminPage({ me: me(req), users, invites: db.listPendingInvites(), running, mfa, maxUsers: config.maxUsers, version: config.version, triliumVersion: config.triliumVersion, flash });
+        return views.adminPage({ me: me(req), users, invites: db.listPendingInvites(), running, mfa, maxUsers: config.maxUsers, version: config.version, triliumVersion: config.triliumVersion, isolationProblem, pendingScripts: db.countPendingReviews(), flash });
     }
 
-    plus.get("/admin", requireAdmin, (req: Req, res) => {
+    plus.get("/admin", requireAdmin, async (req: Req, res) => {
+        await sandbox;
         res.send(adminView(req));
     });
 
@@ -819,6 +893,27 @@ export function createGateway(config: GatewayConfig, deps: GatewayDeps = {}): Ga
 
     plus.get("/admin/log", requireAdmin, (req: Req, res) => {
         res.send(views.auditPage(me(req), db.listAudit(500)));
+    });
+
+    // Scripts that wait for a decision.
+
+    const reviewPeople = () => new Map(db.listUsers().map((user) => [user.id, user]));
+
+    plus.get("/admin/scripts", requireAdmin, (req: Req, res) => {
+        res.send(views.scriptsPage(me(req), db.listReviews(), reviewPeople()));
+    });
+
+    plus.get("/admin/scripts/:id", requireAdmin, (req: Req, res) => {
+        const review = db.getReview(Number(req.params.id));
+        if (!review) return res.status(404).send(views.messagePage("No such script", "This script no longer waits for a decision.", me(req)));
+        res.send(views.scriptPage(me(req), review, reviewPeople()));
+    });
+
+    plus.post("/admin/scripts/:id", requireAdmin, async (req: Req, res) => {
+        const answer = field(req, "answer");
+        if (answer !== "approved" && answer !== "declined") return res.redirect(303, `/plus/admin/scripts/${Number(req.params.id)}`);
+        await scriptReviews.decide(Number(req.params.id), answer, req.plus!.user!, req.ip ?? null);
+        res.redirect(303, "/plus/admin/scripts");
     });
 
     /** Sends a one-time link by email when the server can; the admin page shows the link either way. */
@@ -943,11 +1038,13 @@ export function createGateway(config: GatewayConfig, deps: GatewayDeps = {}): Ga
         const smtp = mailer.settings();
         return views.settingsPage({
             me: me(req), policy: policy(), policyFromEnv: policyFromEnv(), smtp: { ...smtp, password: "" }, fromEnv,
-            passwordSaved: !!smtp.password, flash
+            passwordSaved: !!smtp.password, scriptsAllowed: scriptingAllowed(),
+            scriptsFromEnv: !!config.instanceEnv.TRILIUM_SECURITY_BACKEND_SCRIPTING_ENABLED, isolationProblem, flash
         });
     }
 
-    plus.get("/admin/settings", requireOwner, (req: Req, res) => {
+    plus.get("/admin/settings", requireOwner, async (req: Req, res) => {
+        await sandbox;
         res.send(settingsView(req));
     });
 
@@ -958,6 +1055,15 @@ export function createGateway(config: GatewayConfig, deps: GatewayDeps = {}): Ga
         db.setSetting("mfa.policy", value);
         db.audit("2fa-policy-changed", req.plus!.user!, null, req.ip ?? null, value);
         res.send(settingsView(req, { ok: `Two-step sign-in: ${views.POLICY_LABELS[value as views.MfaPolicy].toLowerCase()}.` }));
+    });
+
+    plus.post("/admin/settings/scripts", requireOwner, async (req: Req, res) => {
+        const isAllowed = field(req, "allowed") === "1";
+        db.setSetting("scripts.allowed", isAllowed ? "yes" : "no");
+        db.audit(isAllowed ? "scripts-allowed" : "scripts-forbidden", req.plus!.user!, null, req.ip ?? null);
+        // The running ones of the people concerned start again with the new setting.
+        await Promise.all(instances.status().filter(({ userId }) => db.getUser(userId)?.is_scripting).map(({ userId }) => instances.stop(userId)));
+        res.send(settingsView(req, { ok: isAllowed ? "People can turn on server scripts for their own notes." : "Server scripts are off for everyone." }));
     });
 
     plus.post("/admin/settings/email", requireOwner, (req: Req, res) => {
@@ -1037,7 +1143,7 @@ export function createGateway(config: GatewayConfig, deps: GatewayDeps = {}): Ga
         usage.hit(user.id);
         siteUrls.set(user.id, baseUrl(req));
         instances.ensure(user.id).then(
-            (port) => proxyHttp(req, res, port, () => instances.touch(user.id)),
+            (address) => proxyHttp(req, res, address, () => instances.touch(user.id)),
             (error: unknown) => {
                 console.error(`[gateway] notes for user ${user.id} failed to start:`, error);
                 if (!res.headersSent) res.status(503).send(views.messagePage("Notes unavailable", "Your notes could not be started. Try again in a minute; if it keeps happening, tell an administrator."));
@@ -1055,9 +1161,9 @@ export function createGateway(config: GatewayConfig, deps: GatewayDeps = {}): Ga
             socket.end("HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n");
             return;
         }
-        instances.ensure(user.id).then((port) => {
+        instances.ensure(user.id).then((address) => {
             instances.socketOpened(user.id);
-            proxyUpgrade(req, socket, head, port, () => {
+            proxyUpgrade(req, socket, head, address, () => {
                 instances.touch(user.id);
                 usage.touch(user.id);
             }, () => instances.socketClosed(user.id));
@@ -1071,9 +1177,10 @@ export function createGateway(config: GatewayConfig, deps: GatewayDeps = {}): Ga
     instances.startSweeper();
     usage.start();
     notices.start();
+    scriptReviews.start();
 
     return {
-        app, server, db, instances, collaboration, collaborationServer, notices, usage, mailer, box, initialAdmin,
+        app, server, db, instances, collaboration, collaborationServer, notices, scriptReviews, usage, mailer, box, initialAdmin,
         async close() {
             clearInterval(pruner);
             const closed = new Promise<void>((resolve) => server.close(() => resolve()));
@@ -1083,6 +1190,7 @@ export function createGateway(config: GatewayConfig, deps: GatewayDeps = {}): Ga
             await instances.stopAll();
             usage.stop();
             await notices.stop();
+            await scriptReviews.stop();
             await collaborationServer.close();
             collaboration.close();
             db.close();

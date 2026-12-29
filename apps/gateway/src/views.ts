@@ -1,6 +1,7 @@
 import type { Invitation } from "./collaboration.ts";
-import type { AuditEntry, Role, Session, Token, User, UserActivity } from "./db.ts";
+import type { AuditEntry, ReviewStatus, Role, ScriptReview, Session, Token, User, UserActivity } from "./db.ts";
 import type { SmtpField, SmtpSettings } from "./mailer.ts";
+import { ENV_LABELS, reviewFindings, reviewSources } from "./script_reviews.ts";
 import type { NoteStats } from "./usage.ts";
 
 export function esc(value: unknown): string {
@@ -55,6 +56,9 @@ input.code { font-size:22px; letter-spacing:4px; max-width:220px; font-variant-n
 .split { display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:24px; }
 .qr { display:flex; gap:20px; align-items:center; flex-wrap:wrap; }
 code.link { display:block; word-break:break-all; padding:10px; background:var(--bg); border:1px solid var(--line); border-radius:7px; font-size:13px; }
+pre.code { overflow:auto; max-height:480px; padding:12px; background:var(--bg); border:1px solid var(--line); border-radius:7px; font:13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; counter-reset:line; }
+pre.code span { display:block; min-height:1.5em; } pre.code span::before { counter-increment:line; content:counter(line); display:inline-block; width:3.5em; margin-right:1em; text-align:right; color:var(--muted); }
+pre.code span.found { background:color-mix(in srgb, var(--danger) 18%, transparent); }
 details summary { cursor:pointer; color:var(--accent); }
 `;
 
@@ -152,7 +156,7 @@ export function formatBytes(bytes: number): string {
 
 const when = (ms: number | null) => ms ? new Date(ms).toISOString().replace("T", " ").slice(0, 16) + " UTC" : "never";
 
-export function accountPage(me: PageUser, sessions: Session[], currentHash: string, mfa: MfaSummary, flash?: { error?: string; ok?: string }, invitations: Invitation[] = []): string {
+export function accountPage(me: PageUser, sessions: Session[], currentHash: string, mfa: MfaSummary, flash?: { error?: string; ok?: string }, invitations: Invitation[] = [], scripts?: AccountScripts): string {
     const invited = invitations.map((invitation) => `<tr><td>${esc(invitation.title)}</td><td>${esc(invitation.owner.name)}</td><td>${esc(accessLabel(invitation.role))}</td><td><a class="button" href="/plus/shared/${esc(invitation.shareId)}">Answer</a></td></tr>`).join("");
     const rows = sessions.map((s) => `<tr><td>${esc(s.user_agent ?? "Unknown browser")}${s.id_hash === currentHash ? ` <span class="badge running">this browser</span>` : ""}</td><td>${esc(s.ip ?? "")}</td><td>${when(s.last_seen_at)}</td></tr>`).join("");
     return layout("Account", `
@@ -171,6 +175,7 @@ export function accountPage(me: PageUser, sessions: Session[], currentHash: stri
                 <p class="muted">At most one email an hour, with every note that changed. The bell in Trilium has its own switch, in the notification settings.</p>
                 <div class="actions"><button type="submit">Save</button></div>
             </form>` : ""}</div>
+        ${scripts ? accountScriptsSection(me, scripts) : ""}
         ${accountMfaSection(me, mfa)}
         <div class="card"><h2>Change password</h2>
             <form method="post" action="/plus/account/password">${csrfField(me.csrf)}
@@ -184,6 +189,72 @@ export function accountPage(me: PageUser, sessions: Session[], currentHash: stri
             <table><thead><tr><th>Browser</th><th>IP address</th><th>Last active</th></tr></thead><tbody>${rows}</tbody></table>
             <form method="post" action="/plus/account/sign-out-others" class="actions">${csrfField(me.csrf)}<button class="secondary" type="submit">Sign out everywhere else</button></form>
         </div>`, { me });
+}
+
+/** Whether a person's backend scripts run, and who decided it when that isn't the person. */
+export interface ScriptingState {
+    isOn: boolean;
+    fixedBy?: "server" | "owner" | "isolation";
+}
+
+export interface AccountScripts {
+    state: ScriptingState;
+    reviews: ScriptReview[];
+}
+
+const REVIEW_BADGES: Record<ReviewStatus, string> = {
+    pending: `<span class="badge warn">waiting</span>`,
+    approved: `<span class="badge running">approved</span>`,
+    declined: `<span class="badge disabled">declined</span>`
+};
+
+function accountScriptsSection(me: PageUser, { state, reviews }: AccountScripts): string {
+    const fixed = state.fixedBy === "server" ? `They are ${state.isOn ? "on" : "off"} for everyone, which is set on the server.`
+        : state.fixedBy === "owner" ? "The main administrator turned them off for everyone."
+        : "They are off, because this server can't keep the notes of different people apart from scripts. An administrator can see the reason on the admin page.";
+    const rows = reviews.map((review) => `<tr><td>${esc(review.title)}</td><td>${REVIEW_BADGES[review.status]}</td><td>${when(review.decided_at ?? review.requested_at)}</td></tr>`).join("");
+    return `<div class="card" id="scripts"><h2>Server scripts</h2>
+        ${state.fixedBy ? `<p>${fixed}</p>` : `<form method="post" action="/plus/account/scripts">${csrfField(me.csrf)}
+            <label class="check"><input type="checkbox" name="scripts" value="1"${state.isOn ? " checked" : ""}> Run server scripts in my notes</label>
+            <p class="muted">These are notes of the type <em>JS backend</em>, and apps that need them. They can read and change all of your own notes, but not the notes of anyone else. Apps that only use JavaScript in the browser work without this.</p>
+            <div class="actions"><button type="submit">Save</button></div>
+        </form>`}
+        <p class="muted">Each script is checked before it runs. If something in it looks suspicious, it waits until an administrator approves it, and the administrators can read its code.</p>
+        ${rows && `<table><thead><tr><th>Script</th><th>Decision</th><th>When</th></tr></thead><tbody>${rows}</tbody></table>`}</div>`;
+}
+
+export function scriptsPage(me: PageUser, reviews: ScriptReview[], people: Map<number, User>): string {
+    const rows = reviews.map((review) => {
+        const user = people.get(review.user_id);
+        return `<tr><td><a href="/plus/admin/scripts/${review.id}">${esc(review.title)}</a><br><span class="muted">${ENV_LABELS[review.env]}</span></td>
+            <td>${esc(user?.name)}<br><span class="muted">${esc(user?.email)}</span></td><td class="num">${reviewFindings(review).length}</td>
+            <td>${REVIEW_BADGES[review.status]}</td><td>${when(review.decided_at ?? review.requested_at)}</td></tr>`;
+    }).join("");
+    return layout("Scripts", `<div class="card"><h1>Scripts to approve</h1>
+        <p class="muted">Scripts that the check found suspicious. They don't run until an administrator approves them. A script that is changed is checked again.</p>
+        ${rows ? `<table><thead><tr><th>Script</th><th>Person</th><th class="num">Findings</th><th>Decision</th><th>When</th></tr></thead><tbody>${rows}</tbody></table>` : "<p>No script was stopped so far.</p>"}
+        <p class="actions"><a href="/plus/admin">Back to admin</a></p></div>`, { me });
+}
+
+export function scriptPage(me: PageUser, review: ScriptReview, people: Map<number, User>): string {
+    const user = people.get(review.user_id), admin = review.decided_by === null ? undefined : people.get(review.decided_by);
+    const findings = reviewFindings(review);
+    const rows = findings.map((finding) => `<tr><td><span class="badge ${finding.severity === "high" ? "disabled" : "warn"}">${finding.severity}</span></td>
+        <td>${esc(finding.message)}${finding.excerpt ? `<br><code>${esc(finding.excerpt)}</code>` : ""}</td><td>${esc(finding.note)}${finding.line === null ? "" : `, line ${finding.line}`}</td></tr>`).join("");
+    const sources = reviewSources(review).map(({ title, code }) => {
+        const found = new Set(findings.filter((finding) => finding.note === title).map((finding) => finding.line));
+        const lines = code.split("\n").map((line, index) => `<span${found.has(index + 1) ? ` class="found"` : ""}>${esc(line)}</span>`).join("");
+        return `<h2>${esc(title)}</h2><pre class="code">${lines}</pre>`;
+    }).join("");
+    const button = (answer: "approved" | "declined", label: string, cls: string) => review.status === answer ? "" : `<button class="${cls}" type="submit" name="answer" value="${answer}">${label}</button>`;
+    return layout("Script", `
+        <div class="card"><h1>${esc(review.title)} ${REVIEW_BADGES[review.status]}</h1>
+            <p>${esc(user?.name)} (${esc(user?.email)}) · ${ENV_LABELS[review.env]} · stopped ${when(review.requested_at)}${admin ? ` · ${review.status} by ${esc(admin.name)}` : ""}</p>
+            <table><thead><tr><th>Risk</th><th>What was found</th><th>Where</th></tr></thead><tbody>${rows}</tbody></table>
+            <p class="muted">Approving allows this exact version for ${esc(user?.name)} only. The check looks for known risks and can't prove that a script is safe, so approve only code that you understand or whose author you trust.</p>
+            <form method="post" action="/plus/admin/scripts/${review.id}" class="actions">${csrfField(me.csrf)}
+                ${button("approved", "Approve", "")}${button("declined", review.status === "approved" ? "Withdraw approval" : "Decline", "danger")}<a href="/plus/admin/scripts">Back to the list</a></form></div>
+        <div class="card">${sources}</div>`, { me });
 }
 
 const accessLabel = (role: Invitation["role"]) => role === "write" ? "Read and write" : "Read and comment";
@@ -208,6 +279,9 @@ export interface AdminView {
     maxUsers: number;
     version: string | undefined;
     triliumVersion: string | undefined;
+    /** Why the Triliums of different people aren't kept apart, if they aren't. */
+    isolationProblem: string | undefined;
+    pendingScripts: number;
     flash?: { error?: string; ok?: string; link?: string; linkLabel?: string; emailed?: boolean };
 }
 
@@ -253,6 +327,8 @@ export function adminPage(view: AdminView): string {
 
     return layout("Admin", `
         ${notice(flash?.error)}${notice(flash?.ok, "ok")}${linkBox}
+        ${notice(view.isolationProblem && `This server doesn't isolate the notes of different people from scripts, so server scripts and the SQL console are off. ${view.isolationProblem}`)}
+        ${view.pendingScripts ? `<div class="notice error" role="status">${view.pendingScripts === 1 ? "A script waits" : `${view.pendingScripts} scripts wait`} for approval. <a href="/plus/admin/scripts">Review</a></div>` : ""}
         <div class="card"><h2>Invite someone</h2><p class="muted">${esc(limitLine)}</p>
             <form method="post" action="/plus/admin/invites" class="row">${csrfField(me.csrf)}
                 <div><label for="invite-email">Email</label><input id="invite-email" name="email" type="email" required maxlength="254"></div>
@@ -263,7 +339,7 @@ export function adminPage(view: AdminView): string {
         </div>
         <div class="card"><h2>Users (${users.length})</h2><p class="muted">${running.size} with notes running now.</p>
             <table><thead><tr><th>User</th><th>Role</th><th>Last sign-in</th><th>Actions</th></tr></thead><tbody>${userRows}</tbody></table></div>
-        <p><a href="/plus/admin/insights">Usage insights</a> · <a href="/plus/admin/log">Sign-in and admin log</a>${isOwner ? ` · <a href="/plus/admin/settings">Settings: two-step sign-in and email server</a>` : ""}</p>
+        <p><a href="/plus/admin/insights">Usage insights</a> · <a href="/plus/admin/scripts">Scripts to approve</a> · <a href="/plus/admin/log">Sign-in and admin log</a>${isOwner ? ` · <a href="/plus/admin/settings">Settings: two-step sign-in, scripts and email server</a>` : ""}</p>
         <p class="muted version">${esc(versionLine(view.version, view.triliumVersion))}</p>`, { me });
 }
 
@@ -495,6 +571,9 @@ export interface SettingsView {
     smtp: SmtpSettings;
     fromEnv: Record<SmtpField, boolean>;
     passwordSaved: boolean;
+    scriptsAllowed: boolean;
+    scriptsFromEnv: boolean;
+    isolationProblem: string | undefined;
     flash?: { error?: string; ok?: string };
 }
 
@@ -509,6 +588,13 @@ export function settingsPage(v: SettingsView): string {
             <form method="post" action="/plus/admin/settings/policy">${csrfField(v.me.csrf)}${policies}
                 ${v.policyFromEnv ? `<p class="muted">Set by MFA_POLICY on the server.</p>` : `<div class="actions"><button type="submit">Save</button><span class="muted">People without a second step set up are asked to add one next time they open their notes.</span></div>`}
             </form></div>
+        <div class="card"><h2>Server scripts</h2>
+            ${v.isolationProblem ? `<p>Off for everyone, because this server can't isolate them. ${esc(v.isolationProblem)}</p>`
+                : v.scriptsFromEnv ? `<p>Set for everyone by TRILIUM_SECURITY_BACKEND_SCRIPTING_ENABLED on the server. Remove that variable to let each person decide.</p>`
+                : `<form method="post" action="/plus/admin/settings/scripts">${csrfField(v.me.csrf)}
+                <label class="check"><input type="checkbox" name="allowed" value="1"${v.scriptsAllowed ? " checked" : ""}> People can turn on server scripts for their own notes</label>
+                <div class="actions"><button type="submit">Save</button></div></form>`}
+            <p class="muted">The scripts of one person can't reach the notes of others. Suspicious ones wait for approval under <a href="/plus/admin/scripts">Scripts to approve</a>.</p></div>
         <div class="card"><h2>Email server</h2>
             <p class="muted">Used for sign-in codes, invites, password resets and security notices. Fields marked "set by" come from the server's environment variables and can't be changed here.</p>
             <form method="post" action="/plus/admin/settings/email">${csrfField(v.me.csrf)}

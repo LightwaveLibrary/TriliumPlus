@@ -22,7 +22,7 @@ let sent: { settings: SmtpSettings; message: MailMessage }[];
 let failSending: boolean;
 
 async function start(env: Record<string, string> = {}) {
-    gateway = createGateway(loadConfig({ DATA_DIR: dataDir, TRILIUM_SERVER_MAIN: FAKE_TRILIUM, INSTANCE_START_TIMEOUT: "20" }), {
+    gateway = createGateway(loadConfig({ DATA_DIR: dataDir, TRILIUM_SERVER_MAIN: FAKE_TRILIUM, SANDBOX_HELPER: "/none", INSTANCE_START_TIMEOUT: "20" }), {
         env,
         sendMail: async (settings, message) => {
             if (failSending) throw new Error("connection refused");

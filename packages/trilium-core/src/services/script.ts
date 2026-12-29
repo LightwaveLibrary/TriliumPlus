@@ -10,6 +10,9 @@ import { getKeyring } from "./keyring/keyring.js";
 import type { ScriptSecretRun } from "./keyring/script_secrets.js";
 import { getLog } from "./log.js";
 import ScriptContext from "./script_context.js";
+import {
+    announceHeldScript, checkScript, collectSources, hasScriptGuard, type ScriptSource
+} from "./script_guard.js";
 import { assertScriptingEnabled } from "./scripting_guard.js";
 import { getContext } from "./context.js";
 import { encodeBase64, unwrapStringOrBuffer } from "./utils/binary.js";
@@ -27,6 +30,8 @@ export interface Bundle {
      * of its secrets names.
      */
     digest?: string;
+    /** The code of the bundle, for the guard of scripts. It is unset while there is no guard. */
+    sources?: ScriptSource[];
 }
 
 function executeNote(note: BNote, apiParams: ApiParams) {
@@ -66,6 +71,7 @@ function executeNoteNoException(note: BNote, apiParams: ApiParams) {
         executeNote(note, apiParams);
     } catch (e) {
         // just swallow, exception is logged already in executeNote
+        announceHeldScript(e);
     }
 }
 
@@ -95,6 +101,7 @@ export function runBundle(bundle: Bundle, apiParams: ApiParams = {}) {
     // when scripting is disabled, regardless of how executeBundle is reached (e.g. via the
     // script-facing BNote.executeScript()).
     assertScriptingEnabled();
+    guardBundle(bundle, "backend");
 
     if (!apiParams.startNote) {
         // this is the default case, the only exception is when we want to preserve frontend startNote
@@ -117,6 +124,21 @@ ${bundle.script}\r
     } finally {
         getContext().set("componentId", originalComponentId);
     }
+}
+
+/** Passes a bundle to the guard of scripts, which throws for one that must not run. */
+function guardBundle(bundle: Bundle, env: "backend" | "frontend") {
+    if (!hasScriptGuard()) {
+        return;
+    }
+    const noteId = bundle.note?.noteId ?? null;
+    const title = bundle.note?.title ?? "";
+    checkScript({
+        env,
+        title,
+        // A bundle that was not built from notes is checked as a whole.
+        sources: bundle.sources ?? [ { noteId, title, code: bundle.script, kind: "javascript" } ]
+    });
 }
 
 /** The facts that `api.secrets` of a run checks. A bundle without a digest runs without secrets. */
@@ -151,7 +173,8 @@ function executeScript(script: string, params: ScriptParams, startNoteId: string
     // override normal note's content, and it's mime type / script environment
     const overrideContent = `return (${script}\r\n)(${getParams(params)})`;
 
-    const bundle = getScriptBundle(currentNote, true, "backend", [], overrideContent);
+    const bundle = getScriptBundle(currentNote, true, "backend", [], overrideContent,
+        describeOverride(script, params));
     if (!bundle) {
         throw new Error("Unable to determine script bundle.");
     }
@@ -178,6 +201,17 @@ function getParams(params?: ScriptParams) {
         .join(",");
 }
 
+/**
+ * The code of an override as the guard of scripts sees it: without the data passed to it, which changes
+ * with every call and can hold the content of notes.
+ */
+function describeOverride(script: string, params?: ScriptParams) {
+    const described = (params ?? []).map((param) =>
+        typeof param === "string" && param.startsWith("!@#Function: ") ? param.substring(13) : "undefined");
+    return `return (${script}\r\n)(${described.join(",")})`;
+}
+
+/** @throws ScriptHeldError for a script that the guard of scripts holds back. */
 function getScriptBundleForFrontend(note: BNote, script?: string, params?: ScriptParams) {
     // Warn the user if they're trying to run a backend script in the frontend.
     // Skip this check when an override script is provided (e.g. from runOnFrontend),
@@ -201,11 +235,14 @@ function getScriptBundleForFrontend(note: BNote, script?: string, params?: Scrip
         overrideContent = `return (${script}\r\n)(${getParams(params)})`;
     }
 
-    const bundle = getScriptBundle(note, true, "frontend", [], overrideContent);
+    const bundle = getScriptBundle(note, true, "frontend", [], overrideContent,
+        script ? describeOverride(script, params) : null);
 
     if (!bundle) {
         return;
     }
+    guardBundle(bundle, "frontend");
+    delete bundle.sources;
 
     // for frontend, we return just noteIds because frontend needs to use its own entity instances
     bundle.noteId = bundle.note?.noteId;
@@ -250,10 +287,10 @@ export interface BuiltBundle {
     allNoteIds: string[];
 }
 
-export function getScriptBundle(note: BNote, root: boolean = true, scriptEnv: string | null = null, includedNoteIds: string[] = [], overrideContent: string | null = null): Bundle | undefined {
+export function getScriptBundle(note: BNote, root: boolean = true, scriptEnv: string | null = null, includedNoteIds: string[] = [], overrideContent: string | null = null, reviewedOverride: string | null = overrideContent): Bundle | undefined {
     const notes = new Map<string, BNote | null>(includedNoteIds.map((noteId) => [ noteId, null ]));
     const record = collectScriptRecord(note, scriptEnv, root, notes);
-    return record ? toBundle(record, notes, scriptEnv, root, overrideContent) : undefined;
+    return record ? toBundle(record, notes, scriptEnv, root, overrideContent, reviewedOverride) : undefined;
 }
 
 /**
@@ -394,7 +431,8 @@ export function toBundle(
     notes: ReadonlyMap<string, BNote | null>,
     scriptEnv: string | null,
     root = true,
-    overrideContent: string | null = null
+    overrideContent: string | null = null,
+    reviewedOverride: string | null = overrideContent
 ): Bundle {
     const built = buildBundle(record, scriptEnv, root, overrideContent);
     const allNotes: BNote[] = [];
@@ -412,6 +450,10 @@ export function toBundle(
     };
     if (scriptEnv === "backend" && root && overrideContent === null && !record.isRepeat) {
         bundle.digest = digestOfRecord(record);
+    }
+    if (hasScriptGuard()) {
+        bundle.sources = collectSources(
+            record, scriptEnv, (content) => buildJsx(content).code, reviewedOverride);
     }
     return bundle;
 }

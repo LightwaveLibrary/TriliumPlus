@@ -175,6 +175,9 @@ describe("the security settings", () => {
         expect(switches()).toHaveLength(2);
         expect(switches().every((toggle) => toggle.disabled)).toBe(true);
 
+        // Behind the gateway, backend scripts have a switch of their own outside of Trilium.
+        expect([ ...host.querySelectorAll("a[role=button]") ].map((link) => link.textContent))
+            .toEqual([ "global_menu.account" ]);
         // The config-file and environment-variable instructions, which the desktop build has no use for.
         expect(host.querySelectorAll(".collapsible")).toHaveLength(2);
         const snippets = [ ...host.querySelectorAll<HTMLElement>("pre[data-mime]") ];

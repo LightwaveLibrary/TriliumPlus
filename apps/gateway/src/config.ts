@@ -10,6 +10,8 @@ export interface GatewayConfig {
     dataDir: string;
     /** The built Trilium server entry (apps/server/dist/main.mjs) started once per user. */
     triliumMain: string;
+    /** The program that confines each user's Trilium to its own folder, built from `sandbox/sandbox.c`. */
+    sandboxHelper: string;
     /** Minutes without any request or WebSocket traffic before a user's Trilium is stopped. */
     idleMinutes: number;
     /** Public address used in invite and reset links, e.g. https://notes.example.org. Optional. */
@@ -79,6 +81,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): GatewayConfig 
         host: env.HOST?.trim() || "0.0.0.0",
         dataDir: path.resolve(env.DATA_DIR?.trim() || "data"),
         triliumMain,
+        sandboxHelper: path.resolve(env.SANDBOX_HELPER?.trim() || path.join(here, "../sandbox/triliumplus-sandbox")),
         idleMinutes: int(env.IDLE_MINUTES, 30),
         publicUrl,
         secureCookies: secureEnv ? secureEnv === "true" || secureEnv === "1" : secureDefault,
