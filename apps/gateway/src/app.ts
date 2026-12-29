@@ -397,6 +397,19 @@ export function createGateway(config: GatewayConfig, deps: GatewayDeps = {}): Ga
         for (const name of TRILIUM_COOKIES) res.clearCookie(name, { path: "/" });
     }
 
+    /** Checks the password that a signed-in person enters again. Returns what is wrong with it. */
+    async function confirmPassword(req: Req): Promise<string | undefined> {
+        const user = req.plus!.user!, ip = req.ip ?? "";
+        const account = `confirm:${user.id}`;
+        if (loginLimiter.blocked(ip, account)) return "Too many attempts. Wait 15 minutes, then try again.";
+        if (await verifyPassword(field(req, "current"), user.password_hash)) {
+            loginLimiter.succeed(account);
+            return undefined;
+        }
+        loginLimiter.fail(ip, account);
+        return "Your password is not right.";
+    }
+
     const me = (req: Req): views.PageUser => ({ user: req.plus!.user!, csrf: req.plus!.session!.csrf });
 
     function requireStage(allowed: SessionStage[]) {
@@ -741,7 +754,8 @@ export function createGateway(config: GatewayConfig, deps: GatewayDeps = {}): Ga
         const summary = mfaSummary(user);
         const fail = (message: string) => res.status(400).send(views.accountPage(me(req), db.listSessions(user.id), req.plus!.session!.id_hash, summary, { error: message }));
         if (what !== "totp" && what !== "email") return fail("Unknown method.");
-        if (!(await verifyPassword(field(req, "current"), user.password_hash))) return fail("Your password is not right.");
+        const denied = await confirmPassword(req);
+        if (denied) return fail(denied);
         const count = (summary.hasTotp ? 1 : 0) + (summary.hasEmail ? 1 : 0);
         if (summary.required && count <= 1) return fail("Your organization requires two-step sign-in, so keep at least one method.");
         if (what === "totp") db.setTotp(user.id, null, null);
@@ -805,7 +819,8 @@ export function createGateway(config: GatewayConfig, deps: GatewayDeps = {}): Ga
         const fail = (status: number, message: string) => res.status(status).send(views.messagePage("Not connected", message, me(req)));
         if (!syncAllowed()) return fail(403, "The main administrator turned off sync with desktop apps.");
         if (!name) return fail(400, "Enter a name for the computer.");
-        if (!(await verifyPassword(field(req, "current"), user.password_hash))) return fail(400, "Your password is not right. Go back and try again.");
+        const denied = await confirmPassword(req);
+        if (denied) return fail(400, denied);
         if (db.listSyncConnections(user.id).length >= MAX_SYNC_CONNECTIONS) return fail(409, `You can connect ${MAX_SYNC_CONNECTIONS} desktop apps. Disconnect one first.`);
         const { token, password } = desktopSync.connect(user, name);
         db.audit("desktop-added", user, user, req.ip ?? null, name);
@@ -877,7 +892,8 @@ export function createGateway(config: GatewayConfig, deps: GatewayDeps = {}): Ga
         const user = req.plus!.user!;
         const password = field(req, "password");
         const fail = (message: string) => res.status(400).send(views.accountPage(me(req), db.listSessions(user.id), req.plus!.session!.id_hash, mfaSummary(user), { error: message }));
-        if (!(await verifyPassword(field(req, "current"), user.password_hash))) return fail("Your current password is not right.");
+        const denied = await confirmPassword(req);
+        if (denied) return fail(denied);
         const problem = passwordProblem(password, user.email);
         if (problem) return fail(problem);
         if (password !== field(req, "confirm")) return fail("The new passwords don't match.");

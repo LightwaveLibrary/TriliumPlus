@@ -140,6 +140,20 @@ describe("desktop sync", () => {
         expect(await accountPage()).not.toContain("Connect a desktop app");
     });
 
+    it("limits the guesses of the account password, across the forms that ask for it", async () => {
+        const wrong = { name: "Laptop", current: "wrong" };
+        for (let i = 0; i < 9; i++) expect((await owner.submit("/plus/account", "/plus/account/sync", wrong)).status).toBe(400);
+        expect(await (await owner.submit("/plus/account", "/plus/account/password", wrong)).text()).toContain("is not right");
+
+        const right = { name: "Laptop", current: PASSWORD, password: "another-long-password", confirm: "another-long-password" };
+        for (const form of ["sync", "password", "2fa/totp/remove"]) {
+            expect(await (await owner.submit("/plus/account", `/plus/account/${form}`, right)).text(), form).toContain("Too many attempts");
+        }
+        expect(gateway.db.listSyncConnections(1)).toHaveLength(0);
+        // The sign-in counts on its own, so that a stolen session can't lock the person out.
+        expect((await new Client(base).submit("/plus/login", "/plus/login", { email: "owner@example.org", password: PASSWORD })).status).toBe(303);
+    });
+
     it("lets only the owner of a connection remove it", async () => {
         await connect();
         gateway.db.deleteSyncConnection(1, 2);
