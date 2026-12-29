@@ -1,5 +1,5 @@
 /** The website of the public library, whose `index.json` lists the apps. */
-export const APP_LIBRARY_URL = "https://magazinebrute.github.io/triliumplus-library/";
+export const APP_LIBRARY_URL = "https://lightwavelibrary.github.io/triliumplus-library/";
 
 /** What the checks of the library found: no scripts, browser scripts, or also server scripts. */
 export type AppScripts = "none" | "frontend" | "backend";

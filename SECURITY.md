@@ -4,11 +4,11 @@ This policy covers TriliumPlus: the sign-in gateway, the container image, the Vi
 
 ## Supported Versions
 
-Only the latest [TriliumPlus release](https://github.com/magazinebrute/trilliumplus/releases) is supported. Fixes ship in the next release and are not backported to older ones.
+Only the latest [TriliumPlus release](https://github.com/LightwaveLibrary/triliumplus/releases) is supported. Fixes ship in the next release and are not backported to older ones.
 
 ## Reporting a Vulnerability
 
-**Please report vulnerabilities privately through [this repository's security advisories](https://github.com/magazinebrute/trilliumplus/security/advisories/new).** Do not open a public issue or pull request for one.
+**Please report vulnerabilities privately through [this repository's security advisories](https://github.com/LightwaveLibrary/triliumplus/security/advisories/new).** Do not open a public issue or pull request for one.
 
 Before you report:
 

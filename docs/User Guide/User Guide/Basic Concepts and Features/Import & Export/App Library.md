@@ -1,7 +1,7 @@
 # App Library
 The App Library is a public collection of applications that people made in Trilium, such as trackers and calculators, and share for free. An application is a note, or a group of notes, that you import into your own notes.
 
-You can also browse the library on [its website](https://magazinebrute.github.io/triliumplus-library/).
+You can also browse the library on [its website](https://lightwavelibrary.github.io/triliumplus-library/).
 
 > [!WARNING]
 > You use the applications at your own risk. They are made by their authors, and their scripts run with your access: a harmful application could read, change or delete your notes. Consider making a [backup](../../Installation%20%26%20Setup/Backup.md) first.

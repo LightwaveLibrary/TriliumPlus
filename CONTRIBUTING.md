@@ -2,7 +2,7 @@
 
 TriliumPlus is an independent project built on Trilium Notes. For accounts,
 sign-in, the admin pages, the container image or the Virtualmin recipe, open an
-[issue](https://github.com/magazinebrute/trilliumplus/issues) or a pull request
+[issue](https://github.com/LightwaveLibrary/triliumplus/issues) or a pull request
 in this repository. The code is in [`apps/gateway`](./apps/gateway).
 
 For a change to the notes app itself, contribute to

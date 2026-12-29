@@ -104,10 +104,10 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/magazinebrute/trilliumplus.git"
+    "url": "git+https://github.com/LightwaveLibrary/triliumplus.git"
   },
   "bugs": {
-    "url": "https://github.com/magazinebrute/trilliumplus/issues"
+    "url": "https://github.com/LightwaveLibrary/triliumplus/issues"
   },
   "homepage": "https://triliumnotes.org",
   "packageManager": "pnpm@12.30.1"
