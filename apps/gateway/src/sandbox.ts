@@ -35,11 +35,14 @@ export class Sandbox {
     static async create({ helper, dataDir, triliumMain }: SandboxOptions): Promise<Sandbox> {
         if (process.platform !== "linux") throw new Error("Isolation needs Linux.");
         if (!existsSync(helper)) throw new Error(`The isolation helper is missing at ${helper}.`);
+        const triliumDir = path.dirname(realpathSync(triliumMain));
         const readable = [
             ...SYSTEM_PATHS,
             // Node.js itself, with the `lib` next to its `bin`, and the build output of Trilium.
             path.dirname(path.dirname(realpathSync(process.execPath))),
-            path.dirname(realpathSync(triliumMain))
+            triliumDir,
+            // Node.js looks for the package of a module in the folders above it, and Trilium reads its version there.
+            path.join(path.dirname(triliumDir), "package.json")
         ].filter((entry) => existsSync(entry));
 
         const data = realpathSync(dataDir);
