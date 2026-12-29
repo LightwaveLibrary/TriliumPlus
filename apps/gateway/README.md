@@ -194,6 +194,8 @@ to an existing server** (`src/desktop_sync.ts`). The owner can turn this off for
   them on.
 - **Collaboration:** shared notes are synced too. Changes made in the desktop app reach the others through the server, and
   a change to a note with read access is undone there. Comments are only in the browser.
+- **Tested with** the desktop apps of Trilium 0.109.0 for Linux, Windows (x64) and macOS (Intel), and over HTTPS behind Apache
+  and Nginx with notes of 12 MB. Not tested: macOS on Apple silicon, Windows on ARM, the mobile apps and use over a longer time.
 - **Illustration notes** are shown as code in the desktop app, which doesn't have that note type.
 
 ### SQL console

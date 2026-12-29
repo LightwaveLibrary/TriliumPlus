@@ -66,6 +66,9 @@ The setup password works for 24 hours and only for the first sync. Keep the addr
 *   Illustration notes are displayed as code, and the comments of shared notes are only available in the browser.
 *   If the section says that sync is off, the main administrator turned it off for everyone.
 
+> [!NOTE]
+> Syncing with TriliumPlus was tested with the desktop apps of Trilium 0.109.0 for Linux, Windows and Intel Macs, in automated tests with small notebooks. Not tested: Macs with Apple silicon, Windows on ARM, the mobile apps, and everyday use over a longer time.
+
 ### Desktop-to-desktop sync
 
 This method allows two desktop instances to synchronize between each other without requiring a <a class="reference-link" href="Server%20Installation.md">Server Installation</a>.

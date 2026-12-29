@@ -143,7 +143,7 @@ TriliumPlus gives each person a separate notebook and copies shared notes betwee
 - **Shared notes have limits.** Only people with an account on your server can be invited, and when two people edit a note at once, the last save wins. Protected notes aren't shared. A folder that already contains a shared note can't be shared as a whole.
 - **People can see who else has an account.** The **Collaborate...** window lists everyone's name and email address.
 - **No public share links.** Every page needs a sign-in, so Trilium's note sharing can't reach the public.
-- **The desktop app needs a connection of its own.** Each person can sync the Trilium desktop app with their notes, see [Syncing the desktop app](./apps/gateway/README.md#syncing-the-desktop-app). The mobile apps haven't been tested. The web clipper and the ETAPI REST API are turned off, because they sign in without the gateway.
+- **The desktop app needs a connection of its own.** Each person can sync the Trilium desktop app with their notes, see [Syncing the desktop app](./apps/gateway/README.md#syncing-the-desktop-app). It was tested on Linux, Windows and Intel Macs, but not on Macs with Apple silicon or with the mobile apps. The web clipper and the ETAPI REST API are turned off, because they sign in without the gateway.
 - **Backend scripts are off until each person turns them on.** They then run only on that person's notes, and suspicious ones wait for an administrator. See [Backend scripts](./apps/gateway/README.md#backend-scripts).
 
 Whoever runs the server can read the files in `/data`, as with any self-hosted app. Protected notes stay encrypted there.
