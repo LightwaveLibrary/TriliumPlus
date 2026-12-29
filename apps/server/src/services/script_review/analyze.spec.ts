@@ -92,6 +92,48 @@ describe("analyzeScript", () => {
         expect(findings.map((finding) => finding.message).join("\n")).toContain(message);
     });
 
+    it.each([
+        [ "put together", "const _ = require('lodash'); _.template('x')()" ],
+        [ "put together", "(0, eval)('1')" ],
+        [ "put together", "api.runOnFrontend('a' + b)" ],
+        [ "built-in objects", "Object.defineProperty(Array.prototype, 'map', {})" ],
+        [ "built-in objects", "Object.assign(String.prototype, {})" ],
+        [ "only known while", "const { [ key() ]: a } = b;" ],
+        [ "only known while", "a?.[ b() ]()" ],
+        [ "list of harmless", "require()" ],
+        [ "tokens", "api.getOption()" ],
+        [ "hidden text", "Buffer.from('00', 'hex')" ],
+        [ "people can't read", `const a = [ ${"1, ".repeat(1_000)} ];` ],
+        [ "Can't be read as JavaScript", "!".repeat(100_000) ]
+    ])("also reports code that is about: %s", (message, code) => {
+        expect(find(code).map((finding) => finding.message).join("\n")).toContain(message);
+    });
+
+    it("leaves alone what only resembles a risk", () => {
+        for (const code of [
+            "typeof process; const { [ 'a' ]: b } = c; Object.assign({}, b); Object.defineProperty({}, 'a', {});",
+            "api.getOption('locale'); Array.from([ 1 ], (x) => x); Array.from('a', 'b'); Array.from('a', c());",
+            "outer: for (const a of b) { for (;;) { if (a) continue outer; break outer; } }",
+            "function F() { return new.target; } class A { #b = 1; static { const c = 2; } get() { return this.#b; } }",
+            "x.template('a'); const re = /a/, flag = a - 1, n = m[ 1 ], o = m[ /b/ ], p = 'a' + 1 + q; n();",
+            `const image = "${"A".repeat(3_000)}"; const k = \`a\${1}\`; r[ k ]();`,
+            "try { a(); } catch { b(); } try { a(); } catch (process) { process.x; }",
+            "switch (a) { case 1: let global = 1; global.x; } const [ fetch, , ...atob ] = d; fetch(atob);",
+            "const e = function eval_() {}, G = class process { a = process.b; }, { f = 1, ...unescape } = g; unescape(f);",
+            "for (const process of a) process.b; for (let global = 0; global < 1; global++) {} for (h in a) {}",
+            "function i({ process: { global }, q: fetch = 1 }, ...atob) { if (j) { var Request = 1; } return [ global, fetch, atob, Request ]; }",
+            "tag`\\unicode`; (a?.b)(); x({ a: 1 });"
+        ]) {
+            expect(find(code), code).toEqual([]);
+        }
+        expect(find("require('trilium:preact'); await x;", "frontend")).toEqual([]);
+    });
+
+    it("reports a line once for each risk, and counts lines as JavaScript does", () => {
+        expect(find("fetch('a'); fetch('b');")).toHaveLength(1);
+        expect(find("a();\u2028fetch('b');")).toMatchObject([ { line: 2, excerpt: "" } ]);
+    });
+
     it("tells where the code is, and sees past a name that is declared elsewhere", () => {
         expect(find("const a = 1;\n  fetch('https://example.com');")).toEqual([ {
             severity: "medium", message: expect.stringContaining("network"), note: "Script", line: 2,

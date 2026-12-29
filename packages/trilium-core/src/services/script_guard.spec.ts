@@ -5,8 +5,8 @@ import type BNote from "../becca/entities/bnote.js";
 import { buildNote } from "../test/becca_easy_mocking.js";
 import config from "./config.js";
 import { getContext } from "./context.js";
-import script from "./script.js";
-import { type GuardedScript, ScriptHeldError, setScriptGuard } from "./script_guard.js";
+import script, { type ScriptRecordNote, runBundle } from "./script.js";
+import { announceHeldScript, collectSources, type GuardedScript, ScriptHeldError, setScriptGuard } from "./script_guard.js";
 import ws from "./ws.js";
 
 const seen: GuardedScript[] = [];
@@ -70,6 +70,35 @@ describe("script guard", () => {
         expect(seen).toMatchObject([ { env: "frontend", sources: [ { code: "return 1;" } ] } ]);
         expect(bundle).not.toHaveProperty("sources");
         expect(() => script.getScriptBundleForFrontend(buildScript("held", "frontend"))).toThrow(ScriptHeldError);
+    });
+
+    it("finds a held script behind another error, and no other failure", () => {
+        vi.spyOn(ws, "sendMessageToAllClients").mockImplementation(() => undefined);
+        const held = new ScriptHeldError("Held.", null);
+        expect(announceHeldScript(new Error("Load failed", { cause: held }))).toBe(true);
+        expect(announceHeldScript(new Error("Load failed"))).toBe(false);
+    });
+
+    it("sees compiled JSX, and markup only where it is used", () => {
+        const jsx = buildNote({ title: "View", type: "code", mime: "text/jsx", content: "export default () => <b />;" });
+        script.getScriptBundleForFrontend(jsx);
+        expect(seen[0].sources[0].code).not.toContain("<b />");
+
+        const record = (kind: "javascript" | "html", isRepeat = false, children: ScriptRecordNote[] = []): ScriptRecordNote => ({
+            noteId: kind, title: kind, type: "code", mime: "", env: null, kind, content: kind,
+            attributes: [], children, isRepeat
+        });
+        const root = record("javascript", false, [ record("html"), record("javascript", true) ]);
+        const kinds = (env: string) => collectSources(root, env, (code) => code).map(({ kind }) => kind);
+        expect(kinds("frontend")).toEqual([ "html", "javascript" ]);
+        expect(kinds("backend")).toEqual([ "javascript" ]);
+    });
+
+    it("checks a bundle that was not built from notes as a whole", () => {
+        expect(getContext().init(() => runBundle({ script: "return 3;", html: "" }))).toBe(3);
+        expect(seen).toMatchObject([ { title: "", sources: [ { noteId: null, title: "", code: "return 3;" } ] } ]);
+        expect(getContext().init(() => script.executeScript(
+            "() => 4", undefined as never, "root", buildScript("return 1;").noteId, "notes", "root", becca))).toBe(4);
     });
 
     it("leaves data out of the code of a call from the browser", () => {

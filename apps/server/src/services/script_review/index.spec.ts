@@ -1,8 +1,10 @@
-import { type GuardedScript, ScriptHeldError } from "@triliumnext/core";
-import { describe, expect, it, vi } from "vitest";
+import { type GuardedScript, ScriptHeldError, setScriptGuard } from "@triliumnext/core";
+import config from "@triliumnext/core/src/services/config.js";
+import { runBundle } from "@triliumnext/core/src/services/script.js";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { ReviewStatus, ScriptSubmission } from "../collaboration/hub_client.js";
-import { hashScript, ScriptReview } from "./index.js";
+import { HubClient, HubError, type ReviewStatus, type ScriptSubmission } from "../collaboration/hub_client.js";
+import { hashScript, refreshScriptDecisions, ScriptReview, startScriptReview } from "./index.js";
 
 function script(code: string, env: GuardedScript["env"] = "backend", title = "My script"): GuardedScript {
     return { env, title, sources: [ { noteId: "abc", title, code, kind: "javascript" } ] };
@@ -65,6 +67,28 @@ describe("ScriptReview", () => {
         expect(submitScript).toHaveBeenCalledTimes(2);
     });
 
+    it("starts over with the checks once there are many scripts, and passes code without a note", () => {
+        const { review } = setUp();
+        for (let i = 0; i <= 1_000; i++) {
+            review.check({ env: "backend", title: "x", sources: [
+                { noteId: null, title: "x", code: `return ${i};`, kind: "javascript" }
+            ] });
+        }
+        expect(() => review.check({ env: "backend", title: "x", sources: [
+            { noteId: null, title: "x", code: "fetch('a')", kind: "javascript" }
+        ] })).toThrow(expect.objectContaining({ noteId: null }));
+        expect(() => review.check({ env: "backend", title: "x", sources: [] })).not.toThrow();
+    });
+
+    it("goes on without the decisions when the gateway refuses", async () => {
+        const review = new ScriptReview({
+            getScriptDecisions: async () => { throw new HubError(401, "Not signed in."); },
+            submitScript: async () => "pending"
+        }, () => false);
+        await review.refresh();
+        expect(() => review.check(SUSPICIOUS)).toThrow(ScriptHeldError);
+    });
+
     it("tells modules apart by their titles", () => {
         const withModule = (title: string): GuardedScript => ({
             env: "backend", title: "x", sources: [
@@ -72,5 +96,47 @@ describe("ScriptReview", () => {
             ]
         });
         expect(hashScript(withModule("a"))).not.toBe(hashScript(withModule("b")));
+    });
+});
+
+describe("startScriptReview", () => {
+    afterEach(() => {
+        setScriptGuard(undefined);
+        vi.unstubAllEnvs();
+        vi.useRealTimers();
+        vi.restoreAllMocks();
+    });
+
+    it("guards the scripts only behind a gateway, and doesn't wait for it forever", async () => {
+        const getDecisions = vi.spyOn(HubClient.prototype, "getScriptDecisions")
+            .mockReturnValue(new Promise(() => {}));
+        vi.spyOn(HubClient.prototype, "submitScript").mockResolvedValue("pending");
+        const run = () => runBundle({ script: "fetch('x')", html: "" });
+
+        vi.stubEnv("TRILIUM_COLLABORATION_URL", "");
+        await startScriptReview();
+        await refreshScriptDecisions();
+        expect(getDecisions).not.toHaveBeenCalled();
+
+        vi.stubEnv("TRILIUM_COLLABORATION_URL", "http://127.0.0.1:1");
+        vi.stubEnv("TRILIUM_COLLABORATION_TOKEN", "");
+        await startScriptReview();
+        expect(getDecisions).not.toHaveBeenCalled();
+
+        vi.stubEnv("TRILIUM_COLLABORATION_TOKEN", "token");
+        vi.useFakeTimers();
+        const started = startScriptReview();
+        await vi.advanceTimersByTimeAsync(3_000);
+        await started;
+        expect(getDecisions).toHaveBeenCalledOnce();
+        const wasEnabled = config.Security.backendScriptingEnabled;
+        config.Security.backendScriptingEnabled = true;
+        expect(run).toThrow(ScriptHeldError);
+        config.Security.backendScriptingEnabled = wasEnabled;
+
+        await startScriptReview();
+        getDecisions.mockResolvedValue({});
+        await refreshScriptDecisions();
+        expect(getDecisions).toHaveBeenCalledTimes(2);
     });
 });

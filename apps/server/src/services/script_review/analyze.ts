@@ -1,5 +1,5 @@
 import type { ScriptSource } from "@triliumnext/core";
-import { type Node, parse } from "acorn";
+import { type Node, parse, type SourceLocation } from "acorn";
 
 import type { ScriptFinding } from "../collaboration/hub_client.js";
 import { collectScopeNames, isScope } from "./scope.js";
@@ -7,7 +7,7 @@ import { collectScopeNames, isScope } from "./scope.js";
 type Severity = ScriptFinding["severity"];
 type Rule = [ severity: Severity, message: string ];
 /** A node of the syntax tree, whose fields depend on its type. */
-export type AstNode = Node & Record<string, unknown>;
+export type AstNode = Node & { loc: SourceLocation } & Record<string, unknown>;
 
 const PROCESS: Rule = [ "high", "Reaches for the server process that runs Trilium, outside of the script API." ];
 const DYNAMIC_CODE: Rule = [ "high", "Runs code that is put together while the script runs, which can't be checked." ];
@@ -103,8 +103,7 @@ class Analysis {
                 allowAwaitOutsideFunction: this.env === "frontend"
             }) as unknown as AstNode;
         } catch (e) {
-            const line = (e as { loc?: { line: number } }).loc?.line ?? null;
-            this.report(UNPARSABLE, line);
+            this.report(UNPARSABLE, (e as { loc: { line: number } }).loc.line);
             return [ ...this.findings.values() ];
         }
 
@@ -324,10 +323,10 @@ class Analysis {
             case "Identifier":
                 return this.constants.get(String(node.name)) ?? null;
             case "TemplateLiteral": {
-                const quasis = node.quasis as { value: { cooked?: string } }[];
+                const quasis = node.quasis as { value: { cooked: string } }[];
                 const expressions = node.expressions as AstNode[];
                 return joinTexts(quasis.flatMap(({ value }, index) => [
-                    value.cooked ?? null, index in expressions ? this.textOf(expressions[index]) : ""
+                    value.cooked, index in expressions ? this.textOf(expressions[index]) : ""
                 ]));
             }
             case "BinaryExpression":
@@ -348,8 +347,8 @@ class Analysis {
         return this.scopes.some((names) => names.has(name));
     }
 
-    private report([ severity, message ]: Rule, at: AstNode | number | null) {
-        const line = typeof at === "object" ? at?.loc?.start.line ?? null : at;
+    private report([ severity, message ]: Rule, at: AstNode | number) {
+        const line = typeof at === "object" ? at.loc.start.line : at;
         const key = `${message}:${line}`;
         if (!this.findings.has(key)) {
             this.findings.set(key, {
@@ -374,8 +373,8 @@ function rules(rule: Rule, ...names: string[]): [ string, Rule ][] {
     return names.map((name) => [ name, rule ]);
 }
 
-function excerptOf(code: string, line: number | null) {
-    return line === null ? "" : (code.split("\n")[line - 1] ?? "").trim().slice(0, MAX_EXCERPT);
+function excerptOf(code: string, line: number) {
+    return (code.split("\n")[line - 1] ?? "").trim().slice(0, MAX_EXCERPT);
 }
 
 function* children(node: AstNode): Generator<AstNode> {

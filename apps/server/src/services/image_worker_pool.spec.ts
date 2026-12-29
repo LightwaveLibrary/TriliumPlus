@@ -48,10 +48,17 @@ const h = vi.hoisted(() => {
             return true;
         }
 
-        kill() {
-            this.killed = true;
+        /** Whether the system lets this process signal the child, which a sandbox can refuse. */
+        canKill = true;
 
-            return true;
+        kill() {
+            this.killed = this.canKill;
+
+            return this.canKill;
+        }
+
+        disconnect() {
+            this.connected = false;
         }
 
         unref() {}
@@ -478,6 +485,12 @@ describe("worker pool failure semantics", () => {
         await expect(image).rejects.toThrow("Image worker exited with code SIGKILL.");
         expect(h.logs).toContain(
             `Image Compression Tool: worker ${killed.pid} exited unexpectedly with code SIGKILL while working on an image`);
+
+        const unkillable = await runOne();
+        unkillable.canKill = false;
+        pool.shutdownImageWorkers();
+        expect(unkillable.connected).toBe(false);
+        unkillable.emit("exit", 0, null);
     });
 
     describe("a worker that dies while idle", () => {
