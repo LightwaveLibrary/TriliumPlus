@@ -70,4 +70,5 @@ Select _Collaborate..._ again to invite more people, to change the access of a p
 *   <a class="reference-link" href="../Basic%20Concepts%20and%20Features/Notes/Protected%20Notes.md">Protected Notes</a> are not shared, as the others would not be able to decrypt them.
 *   Attributes that run scripts, reminders and the ones for public <a class="reference-link" href="Sharing.md">Sharing</a> stay with the person who set them.
 *   A script that was written or changed by somebody else needs the approval of an administrator before it runs, see <a class="reference-link" href="../Scripting/Security.md">Security</a>.
+*   In a synced desktop app, the comments are not available. See <a class="reference-link" href="../Installation%20%26%20Setup/Synchronization.md">Synchronization</a>.
 *   A folder that contains something already used for collaboration cannot be shared as a whole.

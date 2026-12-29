@@ -15,6 +15,7 @@ import { isInternalElectronRequest } from "./electron_request.js";
 import recoveryCodeService, { RECOVERY_CODE_SHAPE } from "./encryption/recovery_codes.js";
 import etapiTokenService from "./etapi_tokens.js";
 import { getLog } from "@triliumnext/core";
+import { isFromSyncAddress } from "./instance_guard.js";
 import { isInteractiveSession, isSyncSession, markLoggedOut } from "./login_session.js";
 import openID from "./open_id.js";
 import {
@@ -197,11 +198,13 @@ function checkApiAuth(req: Request, res: Response, next: NextFunction) {
 
 /**
  * Guards the routes that a sync client calls after its login, which accept only a sync session.
+ * Behind the TriliumPlus gateway, which turns the login off, a desktop app still needs one.
  * A first sync reaches them without a login, as it reaches every route while the database is not
  * initialized.
  */
 function checkSyncAuth(req: Request, res: Response, next: NextFunction) {
-    if (mayPassAsUninitialized(req) || isInternalElectronRequest(req) || noAuthentication) {
+    if (mayPassAsUninitialized(req) || isInternalElectronRequest(req)
+        || (noAuthentication && !isFromSyncAddress(req))) {
         return next();
     }
 
@@ -288,6 +291,11 @@ function reject(req: Request, res: Response, message: string) {
 async function checkCredentials(req: Request, res: Response, next: NextFunction) {
     if (!sqlInit.isDbInitialized()) {
         res.setHeader("Content-Type", "text/plain").status(400).send("Database is not initialized yet.");
+        return;
+    }
+
+    if (isFromSyncAddress(req)) {
+        next();
         return;
     }
 

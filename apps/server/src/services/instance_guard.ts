@@ -5,11 +5,20 @@ import type { Duplex } from "stream";
 
 /** The headers that the TriliumPlus gateway (`apps/gateway/src/instances.ts`) sends. */
 const TOKEN_HEADER = "x-triliumplus-token";
+const SYNC_HEADER = "x-triliumplus-sync";
 const CHALLENGE_HEADER = "x-triliumplus-challenge";
 
 /** Whether a TriliumPlus gateway runs this Trilium for one of several people. */
 export function isBehindGateway() {
     return !!getToken();
+}
+
+/**
+ * Whether the request came through the sync address of a desktop app, and not from a browser that is signed
+ * in to the gateway. The gateway has checked the address, and the setup password of a request for the seed.
+ */
+export function isFromSyncAddress(req: Pick<Request, "headers">) {
+    return isBehindGateway() && req.headers[SYNC_HEADER] === "1";
 }
 
 /**

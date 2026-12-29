@@ -10,6 +10,7 @@ import { CollaborationStore, type ShareView } from "./collaboration.ts";
 import { CollaborationServer } from "./collaboration_server.ts";
 import type { GatewayConfig } from "./config.ts";
 import { GatewayDb, hashToken, type Role, type Session, type SessionStage, type User } from "./db.ts";
+import { DesktopSync, MAX_SYNC_CONNECTIONS, SYNC_PATH } from "./desktop_sync.ts";
 import { InstanceManager } from "./instances.ts";
 import { Mailer, SMTP_ENV, type SendMail, sendWithNodemailer, type SmtpField } from "./mailer.ts";
 import { hashPassword, passwordProblem, verifyPassword } from "./passwords.ts";
@@ -267,6 +268,9 @@ export function createGateway(config: GatewayConfig, deps: GatewayDeps = {}): Ga
     const usage = new UsageTracker(db);
     const noteStats = new NoteStatsReader((userId) => instances.userDataDir(userId));
 
+    const syncAllowed = () => db.getSetting("sync.allowed") !== "no";
+    const desktopSync = new DesktopSync({ db, instances, limiter: loginLimiter, isAllowed: syncAllowed, onPush: (userId) => usage.hit(userId) });
+
     const app = express();
     app.disable("x-powered-by");
     app.set("trust proxy", process.env.TRUST_PROXY ?? "loopback, uniquelocal");
@@ -391,6 +395,19 @@ export function createGateway(config: GatewayConfig, deps: GatewayDeps = {}): Ga
         }
         res.clearCookie(SESSION_COOKIE, cookieOptions);
         for (const name of TRILIUM_COOKIES) res.clearCookie(name, { path: "/" });
+    }
+
+    /** Checks the password that a signed-in person enters again. Returns what is wrong with it. */
+    async function confirmPassword(req: Req): Promise<string | undefined> {
+        const user = req.plus!.user!, ip = req.ip ?? "";
+        const account = `confirm:${user.id}`;
+        if (loginLimiter.blocked(ip, account)) return "Too many attempts. Wait 15 minutes, then try again.";
+        if (await verifyPassword(field(req, "current"), user.password_hash)) {
+            loginLimiter.succeed(account);
+            return undefined;
+        }
+        loginLimiter.fail(ip, account);
+        return "Your password is not right.";
     }
 
     const me = (req: Req): views.PageUser => ({ user: req.plus!.user!, csrf: req.plus!.session!.csrf });
@@ -557,6 +574,7 @@ export function createGateway(config: GatewayConfig, deps: GatewayDeps = {}): Ga
             if (!user || !db.useToken(token.id_hash)) return res.status(410).send(views.messagePage("Link expired", "This link has expired or was already used."));
             db.setPasswordHash(user.id, hash);
             db.deleteSessionsForUser(user.id);
+            db.deleteSyncConnectionsForUser(user.id);
             db.audit("password-reset-completed", user, user, req.ip ?? null);
             notify(user, "password changed", "Your password was changed with a reset link.");
             res.redirect(303, "/plus/login?reset=1");
@@ -736,7 +754,8 @@ export function createGateway(config: GatewayConfig, deps: GatewayDeps = {}): Ga
         const summary = mfaSummary(user);
         const fail = (message: string) => res.status(400).send(views.accountPage(me(req), db.listSessions(user.id), req.plus!.session!.id_hash, summary, { error: message }));
         if (what !== "totp" && what !== "email") return fail("Unknown method.");
-        if (!(await verifyPassword(field(req, "current"), user.password_hash))) return fail("Your password is not right.");
+        const denied = await confirmPassword(req);
+        if (denied) return fail(denied);
         const count = (summary.hasTotp ? 1 : 0) + (summary.hasEmail ? 1 : 0);
         if (summary.required && count <= 1) return fail("Your organization requires two-step sign-in, so keep at least one method.");
         if (what === "totp") db.setTotp(user.id, null, null);
@@ -768,6 +787,8 @@ export function createGateway(config: GatewayConfig, deps: GatewayDeps = {}): Ga
 
     const ACCOUNT_MESSAGES: Record<string, string> = {
         password: "Password changed.",
+        "password-sync": "Password changed. Your desktop apps stopped syncing: connect them again below.",
+        "sync-disconnected": "That desktop app can't sync any more. The notes on it stay there until you delete them.",
         others: "Signed out on your other browsers.",
         "2fa": "Two-step sign-in is on.",
         "2fa-removed": "That method was turned off.",
@@ -786,7 +807,35 @@ export function createGateway(config: GatewayConfig, deps: GatewayDeps = {}): Ga
             ? `You signed in with a recovery code. ${Number(req.query.left) || 0} are left; make new ones below if you're running low.`
             : ACCOUNT_MESSAGES[String(req.query.ok)];
         res.send(views.accountPage(me(req), db.listSessions(req.plus!.user!.id), req.plus!.session!.id_hash, mfaSummary(req.plus!.user!), { ok }, collaboration.listInvitations(req.plus!.user!.id),
-            { state: scripting(req.plus!.user!), reviews: db.listReviews(req.plus!.user!.id, 20) }));
+            { state: scripting(req.plus!.user!), reviews: db.listReviews(req.plus!.user!.id, 20) },
+            { isAllowed: syncAllowed(), connections: db.listSyncConnections(req.plus!.user!.id), canAdd: db.listSyncConnections(req.plus!.user!.id).length < MAX_SYNC_CONNECTIONS }));
+    });
+
+    // Desktop apps that sync with the person's notes.
+
+    plus.post("/account/sync", requireUser, async (req: Req, res) => {
+        const user = req.plus!.user!;
+        const name = oneLine(field(req, "name")).trim();
+        const fail = (status: number, message: string) => res.status(status).send(views.messagePage("Not connected", message, me(req)));
+        if (!syncAllowed()) return fail(403, "The main administrator turned off sync with desktop apps.");
+        if (!name) return fail(400, "Enter a name for the computer.");
+        const denied = await confirmPassword(req);
+        if (denied) return fail(400, denied);
+        if (db.listSyncConnections(user.id).length >= MAX_SYNC_CONNECTIONS) return fail(409, `You can connect ${MAX_SYNC_CONNECTIONS} desktop apps. Disconnect one first.`);
+        const { token, password } = await desktopSync.connect(user, name);
+        db.audit("desktop-added", user, user, req.ip ?? null, name);
+        notify(user, "desktop app added", `A connection for a desktop app, "${name}", was added to your account. It can sync all of your notes.`);
+        res.send(views.syncConnectionPage(me(req), { name, address: `${baseUrl(req)}${SYNC_PATH}/${token}`, password, triliumVersion: config.triliumVersion }));
+    });
+
+    plus.post("/account/sync/:id/disconnect", requireUser, (req: Req, res) => {
+        const user = req.plus!.user!;
+        const connection = db.listSyncConnections(user.id).find(({ id }) => id === Number(req.params.id));
+        if (connection) {
+            db.deleteSyncConnection(connection.id, user.id);
+            db.audit("desktop-disconnected", user, user, req.ip ?? null, connection.name);
+        }
+        res.redirect(303, "/plus/account?ok=sync-disconnected");
     });
 
     // The link of an invitation email. It works only for the person who was invited, once signed in.
@@ -843,15 +892,17 @@ export function createGateway(config: GatewayConfig, deps: GatewayDeps = {}): Ga
         const user = req.plus!.user!;
         const password = field(req, "password");
         const fail = (message: string) => res.status(400).send(views.accountPage(me(req), db.listSessions(user.id), req.plus!.session!.id_hash, mfaSummary(user), { error: message }));
-        if (!(await verifyPassword(field(req, "current"), user.password_hash))) return fail("Your current password is not right.");
+        const denied = await confirmPassword(req);
+        if (denied) return fail(denied);
         const problem = passwordProblem(password, user.email);
         if (problem) return fail(problem);
         if (password !== field(req, "confirm")) return fail("The new passwords don't match.");
         db.setPasswordHash(user.id, await hashPassword(password));
         db.deleteSessionsForUser(user.id, req.plus!.session!.id_hash);
+        const disconnected = db.deleteSyncConnectionsForUser(user.id);
         db.audit("password-changed", user, user, req.ip ?? null);
         notify(user, "password changed", "Your password was changed from the account page.");
-        res.redirect(303, "/plus/account?ok=password");
+        res.redirect(303, `/plus/account?ok=${disconnected ? "password-sync" : "password"}`);
     });
 
     plus.post("/account/sign-out-others", requireUser, (req: Req, res) => {
@@ -1039,7 +1090,7 @@ export function createGateway(config: GatewayConfig, deps: GatewayDeps = {}): Ga
         return views.settingsPage({
             me: me(req), policy: policy(), policyFromEnv: policyFromEnv(), smtp: { ...smtp, password: "" }, fromEnv,
             passwordSaved: !!smtp.password, scriptsAllowed: scriptingAllowed(),
-            scriptsFromEnv: !!config.instanceEnv.TRILIUM_SECURITY_BACKEND_SCRIPTING_ENABLED, isolationProblem, flash
+            scriptsFromEnv: !!config.instanceEnv.TRILIUM_SECURITY_BACKEND_SCRIPTING_ENABLED, isolationProblem, syncAllowed: syncAllowed(), flash
         });
     }
 
@@ -1064,6 +1115,13 @@ export function createGateway(config: GatewayConfig, deps: GatewayDeps = {}): Ga
         // The running ones of the people concerned start again with the new setting.
         await Promise.all(instances.status().filter(({ userId }) => db.getUser(userId)?.is_scripting).map(({ userId }) => instances.stop(userId)));
         res.send(settingsView(req, { ok: isAllowed ? "People can turn on server scripts for their own notes." : "Server scripts are off for everyone." }));
+    });
+
+    plus.post("/admin/settings/sync", requireOwner, (req: Req, res) => {
+        const isAllowed = field(req, "allowed") === "1";
+        db.setSetting("sync.allowed", isAllowed ? "yes" : "no");
+        db.audit(isAllowed ? "desktop-sync-allowed" : "desktop-sync-forbidden", req.plus!.user!, null, req.ip ?? null);
+        res.send(settingsView(req, { ok: isAllowed ? "People can sync the Trilium desktop app with their notes." : "Desktop apps can't sync any more. Their connections are kept, for when you turn it on again." }));
     });
 
     plus.post("/admin/settings/email", requireOwner, (req: Req, res) => {
@@ -1111,6 +1169,8 @@ export function createGateway(config: GatewayConfig, deps: GatewayDeps = {}): Ga
         res.send(adminView(req, { ok: `${user.email} was deleted.${kept ? " Their notes were moved to the server's deleted folder." : ""}` }));
     });
 
+    // Before the pages, because the desktop app has no session and sends no forms.
+    app.use(`${SYNC_PATH}/:token`, (req, res) => desktopSync.handle(req, res, String(req.params.token), req.ip ?? ""));
     app.use("/plus", plus);
 
     // Trilium's own sign-in and sign-out lead to the gateway's.

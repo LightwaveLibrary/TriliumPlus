@@ -117,6 +117,22 @@ export interface ScriptReview {
     decided_by: number | null;
 }
 
+/** The connection of one desktop app, which syncs with the notes of the person. */
+export interface SyncConnection {
+    id: number;
+    user_id: number;
+    /** What the person calls the computer. */
+    name: string;
+    created_at: number;
+    /** Until when the setup password works, or null once the app has synced. */
+    setup_expires_at: number | null;
+    /** When the app first synced. */
+    connected_at: number | null;
+    /** The last time the app signed in to sync, which it does about once a minute. */
+    last_sync_at: number | null;
+    last_ip: string | null;
+}
+
 /** A new column or table goes only here: `upgradeSchema()` adds it to existing databases. */
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS users (
@@ -227,11 +243,27 @@ CREATE TABLE IF NOT EXISTS script_reviews (
     decided_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
     UNIQUE (user_id, hash)
 );
+CREATE TABLE IF NOT EXISTS sync_connections (
+    id INTEGER PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    token_hash TEXT NOT NULL UNIQUE,
+    setup_hash TEXT,
+    created_at INTEGER NOT NULL,
+    setup_expires_at INTEGER,
+    connected_at INTEGER,
+    last_sync_at INTEGER,
+    last_ip TEXT
+);
+CREATE INDEX IF NOT EXISTS sync_connections_user ON sync_connections(user_id);
 CREATE TABLE IF NOT EXISTS settings (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL
 );
 `;
+
+/** Everything but the hashes. */
+const SYNC_CONNECTION_COLUMNS = "id, user_id, name, created_at, setup_expires_at, connected_at, last_sync_at, last_ip";
 
 export const AUDIT_RETENTION_DAYS = 90;
 const DAY = 24 * 60 * 60 * 1000;
@@ -631,6 +663,44 @@ export class GatewayDb {
     markReviewsMailed(ids: number[], now: number) {
         const mark = this.db.prepare("UPDATE script_reviews SET emailed_at = ? WHERE id = ?");
         this.db.transaction(() => { for (const id of ids) mark.run(now, id); })();
+    }
+
+    // Desktop apps that sync
+
+    createSyncConnection(userId: number, name: string, setupHash: string, setupTtlMs: number): { connection: SyncConnection; token: string } {
+        const token = newToken();
+        const now = Date.now();
+        this.db.prepare("INSERT INTO sync_connections (user_id, name, token_hash, setup_hash, created_at, setup_expires_at) VALUES (?, ?, ?, ?, ?, ?)")
+            .run(userId, name, hashToken(token), setupHash, now, now + setupTtlMs);
+        return { connection: this.getSyncConnection(token) as SyncConnection, token };
+    }
+
+    getSyncConnection(token: string): SyncConnection | undefined {
+        return this.db.prepare(`SELECT ${SYNC_CONNECTION_COLUMNS} FROM sync_connections WHERE token_hash = ?`).get(hashToken(token)) as SyncConnection | undefined;
+    }
+
+    listSyncConnections(userId: number): SyncConnection[] {
+        return this.db.prepare(`SELECT ${SYNC_CONNECTION_COLUMNS} FROM sync_connections WHERE user_id = ? ORDER BY id`).all(userId) as SyncConnection[];
+    }
+
+    getSetupHash(id: number): string | undefined {
+        return this.db.prepare("SELECT setup_hash FROM sync_connections WHERE id = ? AND setup_hash IS NOT NULL AND setup_expires_at > ?").pluck().get(id, Date.now()) as string | undefined;
+    }
+
+    /** Records that the app signed in to sync, after which the setup password no longer works. */
+    markSynced(id: number, ip: string) {
+        const now = Date.now();
+        this.db.prepare("UPDATE sync_connections SET setup_hash = NULL, setup_expires_at = NULL, connected_at = COALESCE(connected_at, ?), last_sync_at = ?, last_ip = ? WHERE id = ?")
+            .run(now, now, ip, id);
+    }
+
+    deleteSyncConnection(id: number, userId: number) {
+        this.db.prepare("DELETE FROM sync_connections WHERE id = ? AND user_id = ?").run(id, userId);
+    }
+
+    /** Returns how many there were. */
+    deleteSyncConnectionsForUser(userId: number): number {
+        return this.db.prepare("DELETE FROM sync_connections WHERE user_id = ?").run(userId).changes;
     }
 
     // Audit log

@@ -45,6 +45,30 @@ Once the notes are synchronized, you will be automatically redirected to the Tri
 
 The mobile app does not download content over its size limit in the background, so opening such a note downloads it the same way.
 
+### Synchronizing a desktop instance with TriliumPlus
+
+When Trilium runs for an organization through TriliumPlus, each person can sync the desktop app with their own notes. As people sign in differently there, every computer needs a connection of its own:
+
+1.  In the browser, open _Account and security_ from the main menu.
+2.  Under _Desktop app_, enter a name for the computer and the password of your account, then press _Connect a desktop app_. The page displays an address and a setup password, only once.
+3.  On the computer, install the version of Trilium that the page links to and start it.
+4.  Select _Connect to an existing server_, paste the address and the setup password, and press _Finish setup_. Leave the one-time password empty.
+
+The setup password works for 24 hours and only for the first sync. Keep the address to yourself.
+
+> [!WARNING]
+> The setup replaces the notes that are already in that desktop app. Export them first, then import them in TriliumPlus.
+
+*   To stop a computer from syncing, press _Disconnect_ next to it. The notes that are already on it stay there.
+*   Changing the password of the account disconnects all the computers. To connect one again, get a new address and set it as the _Server address_ in <a class="reference-link" href="../Basic%20Concepts%20and%20Features/UI%20Elements/Options.md">Options</a> → _Sync_, without repeating the setup.
+*   If the desktop app reports a different sync version after TriliumPlus was updated, update the desktop app as well.
+*   Scripts are not checked on the computer the way they are in TriliumPlus, see <a class="reference-link" href="../Scripting/Security.md">Security</a>.
+*   Illustration notes are displayed as code, and the comments of shared notes are only available in the browser.
+*   If the section says that sync is off, the main administrator turned it off for everyone.
+
+> [!NOTE]
+> Syncing with TriliumPlus was tested with the desktop apps of Trilium 0.109.0 for Linux, Windows and Intel Macs, in automated tests with small notebooks. Not tested: Macs with Apple silicon, Windows on ARM, the mobile apps, and everyday use over a longer time.
+
 ### Desktop-to-desktop sync
 
 This method allows two desktop instances to synchronize between each other without requiring a <a class="reference-link" href="Server%20Installation.md">Server Installation</a>.

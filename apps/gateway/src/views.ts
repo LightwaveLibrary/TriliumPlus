@@ -1,5 +1,5 @@
 import type { Invitation } from "./collaboration.ts";
-import type { AuditEntry, ReviewStatus, Role, ScriptReview, Session, Token, User, UserActivity } from "./db.ts";
+import type { AuditEntry, ReviewStatus, Role, ScriptReview, Session, SyncConnection, Token, User, UserActivity } from "./db.ts";
 import type { SmtpField, SmtpSettings } from "./mailer.ts";
 import { ENV_LABELS, reviewFindings, reviewSources } from "./script_reviews.ts";
 import type { NoteStats } from "./usage.ts";
@@ -156,7 +156,7 @@ export function formatBytes(bytes: number): string {
 
 const when = (ms: number | null) => ms ? new Date(ms).toISOString().replace("T", " ").slice(0, 16) + " UTC" : "never";
 
-export function accountPage(me: PageUser, sessions: Session[], currentHash: string, mfa: MfaSummary, flash?: { error?: string; ok?: string }, invitations: Invitation[] = [], scripts?: AccountScripts): string {
+export function accountPage(me: PageUser, sessions: Session[], currentHash: string, mfa: MfaSummary, flash?: { error?: string; ok?: string }, invitations: Invitation[] = [], scripts?: AccountScripts, sync?: AccountSync): string {
     const invited = invitations.map((invitation) => `<tr><td>${esc(invitation.title)}</td><td>${esc(invitation.owner.name)}</td><td>${esc(accessLabel(invitation.role))}</td><td><a class="button" href="/plus/shared/${esc(invitation.shareId)}">Answer</a></td></tr>`).join("");
     const rows = sessions.map((s) => `<tr><td>${esc(s.user_agent ?? "Unknown browser")}${s.id_hash === currentHash ? ` <span class="badge running">this browser</span>` : ""}</td><td>${esc(s.ip ?? "")}</td><td>${when(s.last_seen_at)}</td></tr>`).join("");
     return layout("Account", `
@@ -175,6 +175,7 @@ export function accountPage(me: PageUser, sessions: Session[], currentHash: stri
                 <p class="muted">At most one email an hour, with every note that changed. The bell in Trilium has its own switch, in the notification settings.</p>
                 <div class="actions"><button type="submit">Save</button></div>
             </form>` : ""}</div>
+        ${sync ? accountSyncSection(me, sync) : ""}
         ${scripts ? accountScriptsSection(me, scripts) : ""}
         ${accountMfaSection(me, mfa)}
         <div class="card"><h2>Change password</h2>
@@ -183,12 +184,64 @@ export function accountPage(me: PageUser, sessions: Session[], currentHash: stri
                 <label for="current">Current password</label><input id="current" name="current" type="password" required autocomplete="current-password">
                 <div class="row"><div><label for="password">New password</label><input id="password" name="password" type="password" required minlength="12" autocomplete="new-password"></div>
                 <div><label for="confirm">Confirm new password</label><input id="confirm" name="confirm" type="password" required minlength="12" autocomplete="new-password"></div></div>
-                <div class="actions"><button type="submit">Change password</button><span class="muted">Signs you out on your other browsers.</span></div>
+                <div class="actions"><button type="submit">Change password</button><span class="muted">Signs you out on your other browsers and disconnects your desktop apps.</span></div>
             </form></div>
         <div class="card"><h2>Where you're signed in</h2>
             <table><thead><tr><th>Browser</th><th>IP address</th><th>Last active</th></tr></thead><tbody>${rows}</tbody></table>
             <form method="post" action="/plus/account/sign-out-others" class="actions">${csrfField(me.csrf)}<button class="secondary" type="submit">Sign out everywhere else</button></form>
         </div>`, { me });
+}
+
+export interface AccountSync {
+    isAllowed: boolean;
+    connections: SyncConnection[];
+    /** Whether the person can connect one more. */
+    canAdd: boolean;
+}
+
+function accountSyncSection(me: PageUser, { isAllowed, connections, canAdd }: AccountSync): string {
+    const rows = connections.map((connection) => {
+        const state = connection.last_sync_at ? when(connection.last_sync_at)
+            : (connection.setup_expires_at ?? 0) > Date.now() ? "waiting for the first sync" : "never, and its setup password expired";
+        return `<tr><td>${esc(connection.name)}</td><td>${state}</td><td>${esc(connection.last_ip ?? "")}</td>
+            <td><form class="inline" method="post" action="/plus/account/sync/${connection.id}/disconnect">${csrfField(me.csrf)}<button class="danger small" type="submit">Disconnect</button></form></td></tr>`;
+    }).join("");
+    return `<div class="card" id="sync"><h2>Desktop app</h2>
+        <p class="muted">The Trilium desktop app can keep a copy of all your notes on your computer, and sync the changes both ways. You can then work without a connection.</p>
+        ${isAllowed ? "" : `<p>Sync is off, because the main administrator turned it off for everyone.</p>`}
+        ${rows && `<table><thead><tr><th>Computer</th><th>Last sync</th><th>IP address</th><th></th></tr></thead><tbody>${rows}</tbody></table>`}
+        ${isAllowed && canAdd ? `<form method="post" action="/plus/account/sync">${csrfField(me.csrf)}
+            <div class="row"><div><label for="sync-name">Name of the computer</label><input id="sync-name" name="name" type="text" required maxlength="60" placeholder="Laptop"></div>
+            <div><label for="sync-current">Your password</label><input id="sync-current" name="current" type="password" required autocomplete="current-password"></div></div>
+            <div class="actions"><button type="submit">Connect a desktop app</button></div>
+        </form>` : ""}</div>`;
+}
+
+export interface NewSyncConnection {
+    name: string;
+    address: string;
+    password: string;
+    triliumVersion?: string;
+}
+
+/** The only page that shows the secrets of a connection. */
+export function syncConnectionPage(me: PageUser, { name, address, password, triliumVersion }: NewSyncConnection): string {
+    const version = triliumVersion ? `Install <a href="https://github.com/TriliumNext/Trilium/releases/tag/v${esc(triliumVersion)}">Trilium ${esc(triliumVersion)}</a>, the version that this server is built on.` : "Install the Trilium version that this server is built on.";
+    return layout("Connect a desktop app", `
+        <div class="card"><h1>Connect "${esc(name)}"</h1>
+            <p>Copy these now. They are not shown again, and they work for one computer.</p>
+            <label>Trilium server address</label><code class="link">${esc(address)}</code>
+            <label>Password</label><code class="link">${esc(password)}</code>
+            <p class="muted">The password is for the setup only. It works for 24 hours, until the first sync. Keep the address to yourself.</p></div>
+        <div class="card"><h2>On the computer</h2><ol>
+            <li>${version} A different version may refuse to sync.</li>
+            <li>Start it and select <strong>Connect to an existing server</strong>.</li>
+            <li>Paste the address and the password, and leave the one-time password empty.</li>
+            <li>Select <strong>Finish setup</strong>. Your notes arrive in a few minutes.</li></ol>
+            <p><strong>Is there already a Trilium with notes on that computer?</strong> The setup replaces them. Export those notes first, then import them here.</p>
+            <p><strong>Did it sync with this account before?</strong> Don't set it up again. In its options, under Sync, replace the server address by the one above.</p>
+            <p class="muted">Scripts are not checked on your computer the way they are here. Leave backend scripts off in the desktop app if others can change scripts in your notes.</p></div>
+        <p><a href="/plus/account#sync">Back to your account</a></p>`, { me, narrow: true });
 }
 
 /** Whether a person's backend scripts run, and who decided it when that isn't the person. */
@@ -339,7 +392,7 @@ export function adminPage(view: AdminView): string {
         </div>
         <div class="card"><h2>Users (${users.length})</h2><p class="muted">${running.size} with notes running now.</p>
             <table><thead><tr><th>User</th><th>Role</th><th>Last sign-in</th><th>Actions</th></tr></thead><tbody>${userRows}</tbody></table></div>
-        <p><a href="/plus/admin/insights">Usage insights</a> · <a href="/plus/admin/scripts">Scripts to approve</a> · <a href="/plus/admin/log">Sign-in and admin log</a>${isOwner ? ` · <a href="/plus/admin/settings">Settings: two-step sign-in, scripts and email server</a>` : ""}</p>
+        <p><a href="/plus/admin/insights">Usage insights</a> · <a href="/plus/admin/scripts">Scripts to approve</a> · <a href="/plus/admin/log">Sign-in and admin log</a>${isOwner ? ` · <a href="/plus/admin/settings">Settings: two-step sign-in, scripts, desktop sync and email server</a>` : ""}</p>
         <p class="muted version">${esc(versionLine(view.version, view.triliumVersion))}</p>`, { me });
 }
 
@@ -574,6 +627,8 @@ export interface SettingsView {
     scriptsAllowed: boolean;
     scriptsFromEnv: boolean;
     isolationProblem: string | undefined;
+    /** Whether people can sync desktop apps. */
+    syncAllowed: boolean;
     flash?: { error?: string; ok?: string };
 }
 
@@ -595,6 +650,11 @@ export function settingsPage(v: SettingsView): string {
                 <label class="check"><input type="checkbox" name="allowed" value="1"${v.scriptsAllowed ? " checked" : ""}> People can turn on server scripts for their own notes</label>
                 <div class="actions"><button type="submit">Save</button></div></form>`}
             <p class="muted">The scripts of one person can't reach the notes of others. Suspicious ones wait for approval under <a href="/plus/admin/scripts">Scripts to approve</a>.</p></div>
+        <div class="card"><h2>Desktop app</h2>
+            <form method="post" action="/plus/admin/settings/sync">${csrfField(v.me.csrf)}
+                <label class="check"><input type="checkbox" name="allowed" value="1"${v.syncAllowed ? " checked" : ""}> People can sync the Trilium desktop app with their notes</label>
+                <div class="actions"><button type="submit">Save</button></div></form>
+            <p class="muted">Each computer gets an address of its own, which skips the sign-in and can only sync. A copy of all the notes of the person is on that computer. While the desktop app is open, the notes of the person keep running here, with about 130 MB of memory.</p></div>
         <div class="card"><h2>Email server</h2>
             <p class="muted">Used for sign-in codes, invites, password resets and security notices. Fields marked "set by" come from the server's environment variables and can't be changed here.</p>
             <form method="post" action="/plus/admin/settings/email">${csrfField(v.me.csrf)}
