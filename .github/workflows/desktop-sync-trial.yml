@@ -11,8 +11,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: windows-latest, asset: windows-x64 }
-          - { os: macos-latest, asset: macos-arm64 }
+          - { os: macos-15-intel, asset: macos-x64 }
+          - { os: macos-15, asset: macos-arm64 }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     defaults:
