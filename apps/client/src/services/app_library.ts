@@ -25,7 +25,7 @@ export interface LibraryApp {
 
 /** Reads the list of apps. Rejects when the library can't be reached. */
 export async function loadLibraryApps(): Promise<LibraryApp[]> {
-    const response = await request("index.json", { cache: "no-cache" });
+    const response = await request("index.json");
     return parseLibraryIndex(await response.json());
 }
 
@@ -65,8 +65,12 @@ export function parseLibraryIndex(index: unknown): LibraryApp[] {
     return apps;
 }
 
-async function request(path: string, init?: RequestInit) {
-    const response = await fetch(new URL(path, APP_LIBRARY_URL), { credentials: "omit", ...init });
+/** Asks the website each time, so an app that was just updated is not read from a cache. */
+async function request(path: string) {
+    const response = await fetch(new URL(path, APP_LIBRARY_URL), {
+        credentials: "omit",
+        cache: "no-cache"
+    });
     if (!response.ok) {
         throw new Error(`The app library answered ${response.status}.`);
     }
